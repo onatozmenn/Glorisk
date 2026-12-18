@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 const KEYS = { country: 'c', weight: 'w', band: 'band', view: 'view' };
 
-const VIEWS = ['findings', 'method', 'simulator'];
+const VIEWS = ['findings', 'method', 'simulator', 'report'];
 
 function readFromLocation() {
   const params = new URLSearchParams(window.location.search);
