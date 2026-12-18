@@ -67,7 +67,7 @@ function SensitivityBars({ inputs }) {
  * is a slider because it is a hypothetical until it is read from an official
  * source, and the disclaimer says so.
  */
-export default function SimulatorModal({ open, countries = [], defaultTargetId = null, onClose }) {
+export default function SimulatorModal({ open, countries = [], defaultTargetId = null, onOpenReport, onClose }) {
   const { copy, countryName, locale } = useI18n();
   const closeRef = useRef(null);
 
@@ -253,6 +253,15 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
                     sub={result.breakEvenUnits === null ? copy.simulator.notAvailable : undefined}
                   />
                 </div>
+                {onOpenReport && (
+                  <button
+                    type="button"
+                    onClick={onOpenReport}
+                    className="w-full rounded-lg border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs font-medium text-sky-300 transition hover:bg-sky-400/20"
+                  >
+                    {copy.simulator.openReport}
+                  </button>
+                )}
               </section>
 
               <section className="space-y-3">

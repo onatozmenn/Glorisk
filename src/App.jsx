@@ -4,6 +4,7 @@ import { Info, Layers, List, Loader2, Search, TriangleAlert } from 'lucide-react
 import CountryPanel from './components/CountryPanel.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import FindingsModal from './components/FindingsModal.jsx';
+import InvestmentReport from './components/InvestmentReport.jsx';
 import Legend from './components/Legend.jsx';
 import Logo from './components/Logo.jsx';
 import MapView from './components/MapView.jsx';
@@ -57,6 +58,7 @@ export default function App() {
   const methodologyOpen = urlState.view === 'method';
   const findingsOpen = urlState.view === 'findings';
   const simulatorOpen = urlState.view === 'simulator';
+  const reportOpen = urlState.view === 'report';
   // Addressable so a view can be linked, but replaced rather than pushed: Back
   // should leave the site, not reopen a dialog.
   const openView = useCallback((view) => setUrlState({ view }, { replace: true }), [setUrlState]);
@@ -86,14 +88,14 @@ export default function App() {
       if ((event.key === 'k' && (event.metaKey || event.ctrlKey)) || (event.key === '/' && !typing)) {
         event.preventDefault();
         setSearchOpen(true);
-      } else if (event.key === 'Escape' && !searchOpen && !methodologyOpen && !findingsOpen && !simulatorOpen) {
+      } else if (event.key === 'Escape' && !searchOpen && !methodologyOpen && !findingsOpen && !simulatorOpen && !reportOpen) {
         if (rankingOpen) setRankingOpen(false);
         else if (urlState.countryId) clearSelection();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen, methodologyOpen, findingsOpen, simulatorOpen, rankingOpen, urlState.countryId, clearSelection]);
+  }, [searchOpen, methodologyOpen, findingsOpen, simulatorOpen, reportOpen, rankingOpen, urlState.countryId, clearSelection]);
 
   if (status === 'loading') return <LoadingScreen />;
   if (status === 'error') return <ErrorScreen error={error} />;
@@ -260,6 +262,14 @@ export default function App() {
         open={simulatorOpen}
         countries={countries}
         defaultTargetId={urlState.countryId}
+        onOpenReport={() => openView('report')}
+        onClose={closeView}
+      />
+      <InvestmentReport
+        open={reportOpen}
+        countries={countries}
+        selectedId={urlState.countryId}
+        generatedAt={generatedAt}
         onClose={closeView}
       />
 
