@@ -205,7 +205,7 @@ export default function App() {
         <div className="fixed inset-0 z-[2500] flex" onMouseDown={() => setRankingOpen(false)}>
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
           <div
-            className="relative flex h-full w-80 max-w-[85vw] flex-col bg-neutral-950"
+            className="relative flex h-full w-80 max-w-[85vw] flex-col bg-background"
             onMouseDown={(event) => event.stopPropagation()}
           >
             <ErrorBoundary>{ranking}</ErrorBoundary>

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { Search } from 'lucide-react';
 
 import { normalise } from '../lib/format.js';
 import { useI18n } from '../i18n.jsx';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog.jsx';
+import { Input } from './ui/input.jsx';
 
 /** Command-palette style country search. Mounted only while open. */
 export default function SearchPalette({ countries, onSelect, onClose }) {
@@ -53,23 +55,17 @@ export default function SearchPalette({ countries, onSelect, onClose }) {
     } else if (event.key === 'Enter') {
       event.preventDefault();
       commit(results[highlighted]);
-    } else if (event.key === 'Escape') {
-      onClose();
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[3000] flex items-start justify-center bg-black/70 p-4 pt-[12vh] backdrop-blur-sm" onMouseDown={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={copy.search.dialog}
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-white/10 bg-neutral-900 shadow-2xl"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-center gap-3 border-b border-white/10 px-4">
-          <Search size={18} className="shrink-0 text-neutral-500" />
-          <input
+    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent showCloseButton={false} className="max-w-lg gap-0 overflow-hidden p-0">
+        <DialogTitle className="sr-only">{copy.search.dialog}</DialogTitle>
+
+        <div className="flex items-center gap-3 border-b border-border px-4">
+          <Search size={18} className="shrink-0 text-muted-foreground" />
+          <Input
             ref={inputRef}
             value={query}
             onChange={(event) => {
@@ -79,15 +75,12 @@ export default function SearchPalette({ countries, onSelect, onClose }) {
             onKeyDown={onKeyDown}
             placeholder={copy.search.placeholder}
             aria-label={copy.search.input}
-            className="w-full bg-transparent py-4 text-base text-white outline-none placeholder:text-neutral-600"
+            className="h-12 border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0 dark:bg-transparent"
           />
-          <button type="button" onClick={onClose} aria-label={copy.search.close} className="rounded-full p-1.5 text-neutral-500 hover:bg-white/10 hover:text-white">
-            <X size={16} />
-          </button>
         </div>
 
         <ul ref={listRef} className="max-h-80 overflow-y-auto py-2" role="listbox" aria-label={copy.search.results}>
-          {results.length === 0 && <li className="px-4 py-6 text-center text-sm text-neutral-500">{copy.search.empty(query)}</li>}
+          {results.length === 0 && <li className="px-4 py-6 text-center text-sm text-muted-foreground">{copy.search.empty(query)}</li>}
           {results.map((country, index) => (
             <li key={country.id}>
               <button
@@ -98,26 +91,26 @@ export default function SearchPalette({ countries, onSelect, onClose }) {
                 onMouseEnter={() => setHighlighted(index)}
                 onClick={() => commit(country)}
                 className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition ${
-                  index === highlighted ? 'bg-white/10' : 'hover:bg-white/5'
+                  index === highlighted ? 'bg-muted' : 'hover:bg-muted/50'
                 }`}
               >
                 <span className="flex items-center gap-3">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: country.band?.color ?? '#52525b' }} />
-                  <span className="text-sm text-white">{countryName(country)}</span>
-                  <span className="font-mono text-[11px] text-neutral-600">{country.id}</span>
+                  <span className="text-sm text-foreground">{countryName(country)}</span>
+                  <span className="font-mono text-[11px] text-muted-foreground/70">{country.id}</span>
                 </span>
-                <span className="font-mono text-sm text-neutral-400">{country.score === null ? '—' : Math.round(country.score)}</span>
+                <span className="font-mono text-sm text-muted-foreground">{country.score === null ? '—' : Math.round(country.score)}</span>
               </button>
             </li>
           ))}
         </ul>
 
-        <div className="flex items-center gap-4 border-t border-white/10 px-4 py-2 text-[11px] text-neutral-600">
-          <span><kbd className="rounded bg-white/10 px-1">↑</kbd> <kbd className="rounded bg-white/10 px-1">↓</kbd> {copy.search.navigate}</span>
-          <span><kbd className="rounded bg-white/10 px-1">↵</kbd> {copy.search.select}</span>
-          <span><kbd className="rounded bg-white/10 px-1">esc</kbd> {copy.search.closeShort}</span>
+        <div className="flex items-center gap-4 border-t border-border px-4 py-2 text-[11px] text-muted-foreground/70">
+          <span><kbd className="rounded bg-muted px-1">↑</kbd> <kbd className="rounded bg-muted px-1">↓</kbd> {copy.search.navigate}</span>
+          <span><kbd className="rounded bg-muted px-1">↵</kbd> {copy.search.select}</span>
+          <span><kbd className="rounded bg-muted px-1">esc</kbd> {copy.search.closeShort}</span>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
