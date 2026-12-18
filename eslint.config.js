@@ -27,6 +27,14 @@ export default defineConfig([
     },
   },
   {
+    // shadcn/ui primitives are vendored from the registry and export variant
+    // helpers next to components; regenerating them would drop inline disables.
+    files: ['src/components/ui/**/*.jsx'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+    },
+  },
+  {
     // The ETL pipeline and the Vite config run in Node, not in the browser.
     files: ['scripts/**/*.mjs', 'vite.config.js', '**/*.test.js'],
     extends: [js.configs.recommended],

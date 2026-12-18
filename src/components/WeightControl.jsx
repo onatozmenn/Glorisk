@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n.jsx';
+import { Slider } from './ui/slider.jsx';
 
 /**
  * Lets the reader decide how much the economic and governance pillars matter.
@@ -8,22 +9,20 @@ export default function WeightControl({ value, onChange }) {
   const { copy } = useI18n();
   return (
     <div className="flex items-center gap-3">
-      <label htmlFor="pillar-weight" className="hidden text-[11px] uppercase tracking-wider text-neutral-500 lg:block">
+      <span className="hidden text-[11px] uppercase tracking-wider text-muted-foreground lg:block">
         {copy.weight.blend}
-      </label>
+      </span>
       <div className="flex items-center gap-2">
         <span className="font-mono text-[11px] text-sky-400">{value}% {copy.weight.eco}</span>
-        <input
-          id="pillar-weight"
-          type="range"
+        <Slider
+          value={[value]}
+          onValueChange={(next) => onChange(Array.isArray(next) ? next[0] : next)}
           min={0}
           max={100}
           step={5}
-          value={value}
-          onChange={(event) => onChange(Number(event.target.value))}
           aria-label={copy.weight.label}
           aria-valuetext={copy.weight.value(value, 100 - value)}
-          className="h-1 w-28 cursor-pointer appearance-none rounded-full bg-gradient-to-r from-sky-500 to-violet-500 accent-white"
+          className="w-28 [&_[data-slot=slider-range]]:bg-gradient-to-r [&_[data-slot=slider-range]]:from-sky-500 [&_[data-slot=slider-range]]:to-violet-500"
         />
         <span className="font-mono text-[11px] text-violet-400">{100 - value}% {copy.weight.gov}</span>
       </div>
