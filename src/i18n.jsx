@@ -5,6 +5,11 @@ import { localiseCountryName } from './lib/format.js';
 
 const LANGUAGE = new URLSearchParams(window.location.search).get('lang') === 'tr' ? 'tr' : 'en';
 
+// Non-ISO World Bank codes have no Intl.DisplayNames entry; name them in Turkish.
+const COUNTRY_OVERRIDES_TR = {
+  CHI: 'Kanal Adaları',
+};
+
 const INDICATORS_TR = {
   inflation: { label: 'Enflasyon', description: 'Tüketici fiyatları enflasyonu, yıllık %.', unit: '%' },
   growth: { label: 'GSYH büyümesi', description: 'Reel GSYH büyümesi, yıllık %.', unit: '%' },
@@ -1105,7 +1110,9 @@ export function I18nProvider({ children }) {
     regionLabel: (region) => language === 'tr' ? REGIONS_TR[region] ?? region : region,
     incomeLabel: (income) => language === 'tr' ? INCOME_TR[income] ?? income : income,
     countryName: (country) => {
-      if (language !== 'tr' || !country?.iso2) return country?.name ?? '';
+      if (language !== 'tr' || !country) return country?.name ?? '';
+      if (COUNTRY_OVERRIDES_TR[country.id]) return COUNTRY_OVERRIDES_TR[country.id];
+      if (!country.iso2) return country.name ?? '';
       return localiseCountryName(country, countryNames);
     },
     validationLabel: (label) => language === 'tr' ? VALIDATION_TR[label] ?? label : label,

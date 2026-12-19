@@ -95,6 +95,16 @@ individually hoverable and clickable on the world view. Hovering a country shows
 its name, score, rank and band; two compact controls at the top right center the
 selected country and reset the view to the world.
 
+In Turkish the English Esri reference-label tiles are replaced with a
+collision-aware layer of **Turkish country labels** generated from the same
+localized country-name resolver (`?lang=tr`): the selected country always
+shows, larger polygons win at low zoom, microstate labels wait until zoom 5,
+and label density grows as the map zooms in (53 labels on the world view, 101
+at zoom 3, 140 at zoom 4, 195 at zoom 5 on the current dataset) without any
+label boxes overlapping.
+
+![Turkish map labels and the localized country panel](docs/screenshot-map-tr.png)
+
 Provenance is a first-class view: **Method & sources** has two tabs, and
 `?view=sources` opens the **Source library** directly. Every one of the 12
 datasets is documented with publisher, vintage, coverage, access route and
@@ -261,7 +271,8 @@ src/lib/
   riskModel.js    indicators, weights, scoring, bands (shared with the ETL)
   useRiskData.js  loads the data, re-blends on weight change, ranks, bands
   chartTheme.js   shared Recharts colours and cursor tokens
-  mapData.js      coordinate checks, microstate markers and tooltip HTML
+  mapData.js      coordinate checks, microstate markers, collision layout and tooltip text
+  mapLabels.js    polygon label anchors and collision-aware label placement
   sources.js      catalogue of every external dataset and its role
 src/components/
   MapView.jsx         canvas choropleth, SVG microstate markers, map controls
