@@ -199,7 +199,16 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
               </section>
 
               <section className="space-y-3 border-t border-border pt-5">
-                <h3 className="text-[13px] font-semibold text-foreground">{copy.simulator.calculator}</h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-[13px] font-semibold text-foreground">{copy.simulator.calculator}</h3>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...DEFAULT_INPUTS })}
+                    className="text-[10px] text-muted-foreground underline decoration-border underline-offset-2 transition hover:text-foreground"
+                  >
+                    {copy.simulator.reset}
+                  </button>
+                </div>
                 <div className="grid grid-cols-2 gap-3">
                   <Field id="product-cost" label={copy.simulator.productCost}>
                     <Input id="product-cost" type="number" min="0" step="0.5" value={form.productCost} onChange={setField('productCost')} />

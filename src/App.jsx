@@ -14,6 +14,7 @@ import RankingPanel from './components/RankingPanel.jsx';
 import SearchPalette from './components/SearchPalette.jsx';
 import SimulatorModal from './components/SimulatorModal.jsx';
 import WeightControl from './components/WeightControl.jsx';
+import WorldOverview from './components/WorldOverview.jsx';
 import { Button } from './components/ui/button.jsx';
 import { useRiskData } from './lib/useRiskData.js';
 import { buildMetricView } from './lib/metricView.js';
@@ -54,6 +55,7 @@ export default function App() {
   const [rankingOpen, setRankingOpen] = useState(false);
   const [basemap, setBasemap] = useState('dark');
   const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const isWide = useMediaQuery('(min-width: 1280px)');
 
   const methodologyOpen = urlState.view === 'method';
   const findingsOpen = urlState.view === 'findings';
@@ -145,8 +147,10 @@ export default function App() {
         countries={countries}
         meta={meta}
         weights={weights}
+        thresholds={thresholds}
         onSelect={selectCountry}
         onClose={clearSelection}
+        onOpenReport={() => openView('report')}
         inCompare={compareIds.includes(selected.id)}
         compareDisabled={compareIds.length >= 3}
         onToggleCompare={toggleCompare}
@@ -275,7 +279,23 @@ export default function App() {
           )}
         </main>
 
-        {isDesktop && detail && <div className="w-[26rem] shrink-0 border-l border-border">{detail}</div>}
+        {isDesktop && (
+          selected ? (
+            <div className="w-[26rem] shrink-0 border-l border-border">{detail}</div>
+          ) : isWide ? (
+            <div className="w-[24rem] shrink-0 border-l border-border">
+              <WorldOverview
+                countries={metricView.countries}
+                thresholds={metricView.thresholds}
+                metric={mapMetric}
+                bandFilter={urlState.band}
+                onSelectCountry={selectCountry}
+                onSelectBand={(band) => setUrlState({ band }, { replace: true })}
+                onOpenMethod={() => openView('method')}
+              />
+            </div>
+          ) : null
+        )}
       </div>
 
       {!isDesktop && detail && (
@@ -294,15 +314,26 @@ export default function App() {
             <div className="border-b border-border p-4">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.weight.blend}</p>
-                <button
-                  type="button"
-                  onClick={switchLanguage}
-                  aria-label={copy.app.switchLanguage}
-                  className="inline-flex items-center gap-1 font-mono text-[10px] text-muted-foreground hover:text-foreground sm:hidden"
-                >
-                  <Languages className="size-3" />
-                  {language === 'tr' ? 'EN' : 'TR'}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={switchLanguage}
+                    aria-label={copy.app.switchLanguage}
+                    className="inline-flex items-center gap-1 font-mono text-[10px] text-muted-foreground hover:text-foreground sm:hidden"
+                  >
+                    <Languages className="size-3" />
+                    {language === 'tr' ? 'EN' : 'TR'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRankingOpen(false)}
+                    aria-label={copy.app.closeRanking}
+                    title={copy.app.closeRanking}
+                    className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
               </div>
               <WeightControl
                 value={urlState.economicWeight}
