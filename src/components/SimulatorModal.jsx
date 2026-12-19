@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 
-import { DEFAULT_INPUTS, ENTRY_MODES, computeProfit, tariffSensitivity, validateInputs } from '../lib/profitModel.js';
+import { DEFAULT_INPUTS, ENTRY_MODES, MAX_TARIFF, computeProfit, tariffSensitivity, validateInputs } from '../lib/profitModel.js';
+import { formatPercentPoints } from '../lib/format.js';
+import { isEuMemberId } from '../lib/tariffRegimes.js';
 import { useI18n } from '../i18n.jsx';
 import HsCodePicker from './HsCodePicker.jsx';
 import { Button } from './ui/button.jsx';
@@ -50,7 +52,7 @@ function SensitivityBars({ inputs }) {
     <div className="space-y-1.5" role="img" aria-label={copy.simulator.sensitivity}>
       {bars.map((bar) => (
         <div key={bar.tariff} className="grid grid-cols-[2.75rem_1fr_5.5rem] items-center gap-2">
-          <span className="font-mono text-[11px] text-muted-foreground">{Math.round(bar.tariff * 100)}%</span>
+          <span className="font-mono text-[11px] text-muted-foreground">{formatPercentPoints(bar.tariff * 100, locale)}%</span>
           <div className="h-2 rounded-full bg-muted">
             <div
               className={`h-full rounded-full ${bar.pretaxProfit >= 0 ? 'bg-emerald-500' : 'bg-rose-500'}`}
@@ -81,6 +83,12 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
   const [entryMode, setEntryMode] = useState(ENTRY_MODES[0].id);
   const [hsLine, setHsLine] = useState(null);
   const [form, setForm] = useState({ ...DEFAULT_INPUTS });
+  const [regimeOverride, setRegimeOverride] = useState(null);
+
+  const targetIsEu = isEuMemberId(target);
+  const defaultRegime = targetIsEu ? 'eu' : 'us';
+  const regime = regimeOverride && regimeOverride.targetIsEu === targetIsEu ? regimeOverride.regime : defaultRegime;
+  const activeHsLine = hsLine && (hsLine.regime ?? 'us') === regime ? hsLine : null;
 
   const result = useMemo(() => computeProfit(form), [form]);
   const problems = useMemo(() => validateInputs(form), [form]);
@@ -90,19 +98,42 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
   );
 
   const targetCountry = countries.find((country) => country.id === target);
+  const originCountry = countries.find((country) => country.id === origin);
   const money = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
   const money2 = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
 
   const setField = (key) => (event) => setForm((previous) => ({ ...previous, [key]: event.target.value }));
-  const duty = Math.round(Number(form.tariff || 0) * 100);
+  const duty = Number(form.tariff || 0) * 100;
+  const dutyText = formatPercentPoints(duty, locale);
 
   const onHsChange = (line) => {
     setHsLine(line);
     const rate = line?.parsed?.adValorem;
-    if (rate !== null && rate !== undefined) setForm((previous) => ({ ...previous, tariff: rate }));
+    // The model caps duty at 100%; a line above that is shown in the picker
+    // but never silently clamped into the slider and arithmetic.
+    if (rate !== null && rate !== undefined && rate <= MAX_TARIFF) {
+      setForm((previous) => ({ ...previous, tariff: rate }));
+    }
   };
-  const hsApplied = Boolean(hsLine) && Math.abs(Number(form.tariff) - (hsLine.parsed.adValorem ?? -1)) < 1e-9;
+  const hsApplied =
+    Boolean(activeHsLine) && activeHsLine.parsed.adValorem !== null && activeHsLine.parsed.adValorem !== undefined &&
+    Math.abs(Number(form.tariff) - activeHsLine.parsed.adValorem) < 1e-9;
+
+  // Crossing the US/EU boundary switches the default tariff corridor and
+  // drops any line picked from the other schedule; an explicit regime toggle
+  // is remembered for the current corridor only.
+  const onTargetChange = (nextTarget) => {
+    if (isEuMemberId(nextTarget) !== targetIsEu) {
+      setRegimeOverride(null);
+      setHsLine(null);
+    }
+    setTarget(nextTarget);
+  };
+  const onRegimeChange = (nextRegime) => {
+    setRegimeOverride({ targetIsEu, regime: nextRegime });
+    setHsLine(null);
+  };
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
@@ -133,7 +164,7 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
                   </div>
                   <div className="space-y-1">
                     <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">{copy.simulator.target}</Label>
-                    <Select value={target} onValueChange={setTarget} items={countryItems}>
+                    <Select value={target} onValueChange={onTargetChange} items={countryItems}>
                       <SelectTrigger className="w-full" aria-label={copy.simulator.target}>
                         <SelectValue />
                       </SelectTrigger>
@@ -153,7 +184,15 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
                 <Field id="sector" label={copy.simulator.sector}>
                   <Input id="sector" type="text" value={sector} onChange={(event) => setSector(event.target.value)} placeholder={copy.simulator.sectorPlaceholder} />
                 </Field>
-                <HsCodePicker value={hsLine} onChange={onHsChange} applied={hsApplied} />
+                <HsCodePicker
+                  value={activeHsLine}
+                  onChange={onHsChange}
+                  applied={hsApplied}
+                  regime={regime}
+                  onRegimeChange={onRegimeChange}
+                  originIso2={originCountry?.iso2 ?? ''}
+                  destinationIso2={targetIsEu ? targetCountry?.iso2 ?? '' : ''}
+                />
                 <fieldset>
                   <legend className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">{copy.simulator.entryModel}</legend>
                   <RadioGroup value={entryMode} onValueChange={setEntryMode} className="grid grid-cols-2 gap-1.5">
@@ -203,7 +242,7 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
                     <Label htmlFor="tariff" className="text-[11px] uppercase tracking-wider text-muted-foreground">
                       {copy.simulator.tariff}
                     </Label>
-                    <span className="font-mono text-xs text-foreground/80">{duty}%</span>
+                    <span className="font-mono text-xs text-foreground/80">{dutyText}%</span>
                   </div>
                   <Slider
                     id="tariff"
@@ -211,7 +250,7 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
                     onValueChange={(next) => setForm((previous) => ({ ...previous, tariff: (Array.isArray(next) ? next[0] : next) / 100 }))}
                     min={0}
                     max={100}
-                    step={1}
+                    step={0.1}
                     aria-label={copy.simulator.tariff}
                     className="[&_[data-slot=slider-range]]:bg-gradient-to-r [&_[data-slot=slider-range]]:from-emerald-500 [&_[data-slot=slider-range]]:via-amber-500 [&_[data-slot=slider-range]]:to-rose-500"
                   />

@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ECONOMIC_INDICATORS, GOVERNANCE_INDICATORS } from '../../src/lib/riskModel.js';
+import { parseEuDutyRate } from '../../src/lib/dutyRate.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DATA_DIR = path.join(ROOT, 'public', 'data');
@@ -126,10 +127,98 @@ for (const [code, description, general, units] of htsEntries) {
 check(htsCodes.size === htsEntries.length, `hts.json: ${htsEntries.length - htsCodes.size} duplicate codes`);
 check([...htsCodes].some((code) => code.startsWith('61')), 'hts.json: no textile chapter 61 lines');
 
+// --- EU tariff lines (Combined Nomenclature 2026, EUR-Lex) ----------------
+// Same rule as the US export, plus one EU-specific check: a specific or
+// compound expression must never surface as an ad-valorem rate.
+
+const MIN_EU_LINES = 9500;
+const eu = await readJson('euTariffs.json');
+const euEntries = eu.entries ?? [];
+const euSource = eu.source ?? {};
+check(euEntries.length >= MIN_EU_LINES, `euTariffs.json: only ${euEntries.length} tariff lines, expected at least ${MIN_EU_LINES}`);
+check(Boolean(eu.generatedAt) && Number.isFinite(Date.parse(eu.generatedAt)), 'euTariffs.json is missing a valid generatedAt');
+check(Boolean(euSource.name), 'euTariffs.json is missing the source name');
+check(/^https?:\/\//.test(euSource.url ?? ''), 'euTariffs.json is missing the source url');
+check(euSource.celex === '32025R1926', `euTariffs.json: unexpected CELEX "${euSource.celex}"`);
+check(euSource.appliesFrom === '2026-01-01', `euTariffs.json: unexpected appliesFrom "${euSource.appliesFrom}"`);
+check(Boolean(euSource.coverage), 'euTariffs.json is missing the coverage statement');
+check(
+  /Customs Union/.test(euSource.caveat ?? '') && /anti-dumping/i.test(euSource.caveat ?? ''),
+  'euTariffs.json caveat must state the Customs Union preference and anti-dumping exclusions',
+);
+check(
+  /^https:\/\/trade\.ec\.europa\.eu\/access-to-markets\/.+\{code\}.+\{origin\}.+\{destination\}/.test(euSource.lookup?.url ?? ''),
+  'euTariffs.json is missing the Access2Markets lookup template',
+);
+check(/^https?:\/\//.test(euSource.lookup?.home ?? ''), 'euTariffs.json is missing the Access2Markets home url');
+
+const euCodes = new Set();
+const euKinds = new Map();
+const euNoteCount = { total: 0, rateOnly: 0 };
+for (const entry of euEntries) {
+  const [code, description, rateRaw, units, note] = entry;
+  const where = `euTariffs.json: ${code}`;
+  check(Array.isArray(entry) && entry.length >= 4 && entry.length <= 5, `${where}: malformed row`);
+  check(/^\d{8}$/.test(code ?? ''), `${where}: malformed CN8 code`);
+  check(Boolean(description) && description.length <= 340, `${where}: missing or oversized description`);
+  check(typeof rateRaw === 'string', `${where}: malformed rate`);
+  check(typeof units === 'string', `${where}: malformed units`);
+  check(note === undefined || (typeof note === 'string' && note.length > 0), `${where}: empty note`);
+  check(Boolean(rateRaw) || Boolean(note), `${where}: no rate and no footnote`);
+  check(!/\(\s*\d+\s*\)/.test(rateRaw), `${where}: rate still carries a footnote reference "${rateRaw}"`);
+  check(!/<(?:br|p|span|td|tr|div|a)\b/i.test(description ?? ''), `${where}: description contains raw HTML`);
+  check(!/&(?:nbsp|amp|lt|gt|quot|#\d+|#x[0-9a-f]+);/i.test(`${description} ${note ?? ''}`), `${where}: description or footnote contains HTML entities`);
+
+  const parsed = parseEuDutyRate(rateRaw);
+  if (rateRaw) {
+    check(parsed.kind !== 'unparsed', `${where}: unparsed rate "${rateRaw}"`);
+    check(parsed.kind !== 'note', `${where}: rate is only a footnote reference "${rateRaw}"`);
+  }
+  if (parsed.kind === 'specific' || parsed.kind === 'compound') {
+    check(parsed.adValorem === null, `${where}: ${parsed.kind} rate exposed as ad valorem`);
+  }
+  if (parsed.kind === 'ad-valorem' || parsed.kind === 'free') {
+    check(parsed.adValorem !== null && parsed.adValorem >= 0 && parsed.adValorem <= 1, `${where}: ad-valorem value out of range`);
+  }
+  if (/€|%/.test(rateRaw)) check(parsed.adValorem === null, `${where}: currency or volume expression exposed as ad valorem`);
+  euKinds.set(parsed.kind, (euKinds.get(parsed.kind) ?? 0) + 1);
+  if (note) {
+    euNoteCount.total += 1;
+    if (rateRaw) euNoteCount.rateOnly += 1;
+  }
+  euCodes.add(code);
+}
+check(euCodes.size === euEntries.length, `euTariffs.json: ${euEntries.length - euCodes.size} duplicate codes`);
+check(euNoteCount.total >= 150, `euTariffs.json: only ${euNoteCount.total} lines keep their footnote conditions`);
+check(euNoteCount.total - euNoteCount.rateOnly >= 100, 'euTariffs.json: footnote-only duty lines lost their note');
+check((euKinds.get('specific') ?? 0) + (euKinds.get('compound') ?? 0) >= 500, 'euTariffs.json: too few specific/compound lines');
+check((euKinds.get('ad-valorem') ?? 0) >= 5000, 'euTariffs.json: too few ad-valorem lines');
+check((euKinds.get('free') ?? 0) >= 1500, 'euTariffs.json: too few free lines');
+
+const euByCode = new Map(euEntries.map((entry) => [entry[0], entry]));
+const euSpot = (code, label) => check(euCodes.has(code), `euTariffs.json: missing ${label} (${code})`);
+euSpot('61091000', 't-shirts');
+euSpot('69072100', 'ceramic tiles');
+euSpot('01012100', 'pure-bred horses');
+euSpot('08081080', 'footnote-only apples');
+euSpot('22051090', 'volume-based wine duty');
+const euTshirt = euByCode.get('61091000');
+check(parseEuDutyRate(euTshirt?.[2]).adValorem === 0.12, 'euTariffs.json: CN 61091000 should carry the 12% conventional rate');
+const euTiles = euByCode.get('69072100');
+check(parseEuDutyRate(euTiles?.[2]).adValorem === 0.05, 'euTariffs.json: CN 69072100 should carry the 5% conventional rate');
+const euHorse = euByCode.get('01012100');
+check(parseEuDutyRate(euHorse?.[2]).kind === 'free' && euHorse?.[3] === 'p/st', 'euTariffs.json: CN 01012100 should be free with supplementary unit p/st');
+const euApples = euByCode.get('08081080');
+check(!euApples?.[2] && /Annex 2/.test(euApples?.[4] ?? ''), 'euTariffs.json: CN 08081080 should be footnote-only with its entry-price note');
+const euWine = euByCode.get('22051090');
+check(parseEuDutyRate(euWine?.[2]).adValorem === null, 'euTariffs.json: CN 22051090 specific duty must not be treated as ad valorem');
+
 if (failures.length > 0) {
   console.error(`[verify] ${failures.length} problem(s) found:`);
   for (const failure of failures) console.error(`  - ${failure}`);
   process.exit(1);
 }
 
-console.log(`[verify] ok: ${scored.length} scored countries, ${(matchRatio * 100).toFixed(1)}% of polygons joined`);
+console.log(
+  `[verify] ok: ${scored.length} scored countries, ${(matchRatio * 100).toFixed(1)}% of polygons joined, ${htsEntries.length} US and ${euEntries.length} EU tariff lines`,
+);

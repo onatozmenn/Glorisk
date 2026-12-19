@@ -30,6 +30,37 @@ export function parseDutyRate(raw) {
   return { raw: text, adValorem: null, kind: 'unparsed' };
 }
 
+/**
+ * EU Combined Nomenclature duty expressions from Annex I of Regulation (EEC)
+ * No 2658/87. They use a different notation: "12" and "11,5" mean percentages,
+ * "Free" is zero, footnote references such as "( 18 )" are stripped, and
+ * everything else (specific or compound formulas, MIN/MAX, agricultural
+ * components, entry-price or seasonal footnotes) is kept opaque.
+ *
+ * Unlike the US schedule, a compound EU expression is never reduced to its
+ * percentage component: the simulator must keep the user's assumption.
+ */
+export function parseEuDutyRate(raw) {
+  const text = String(raw ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return { raw: text, adValorem: null, kind: 'none' };
+
+  const expression = text.replace(/\(\s*\d+\s*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!expression) return { raw: text, adValorem: null, kind: 'note' };
+  if (/^free$/i.test(expression)) return { raw: text, adValorem: 0, kind: 'free' };
+  if (/^\d+(?:[.,]\d+)?$/.test(expression)) {
+    const value = Number(expression.replace(',', '.'));
+    if (Number.isFinite(value)) return { raw: text, adValorem: value / 100, kind: 'ad-valorem' };
+  }
+
+  const hasCurrency = /[€£$]\s*\//.test(expression) || /\d\s*[€£$]/.test(expression);
+  const hasOperator = /\+/.test(expression) || /\b(?:MIN|MAX|EA|AD\s*[SF]\/[ZM])\b/i.test(expression);
+  if (hasCurrency) {
+    return { raw: text, adValorem: null, kind: hasOperator ? 'compound' : 'specific' };
+  }
+  if (hasOperator) return { raw: text, adValorem: null, kind: 'compound' };
+  return { raw: text, adValorem: null, kind: 'unparsed' };
+}
+
 /** True when the parsed rate carries a usable ad-valorem number. */
 export function hasAdValorem(parsed) {
   return parsed?.adValorem !== null && parsed?.adValorem !== undefined && Number.isFinite(parsed.adValorem);

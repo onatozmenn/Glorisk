@@ -11,6 +11,7 @@
     "test": "vitest run",
     "etl": "node scripts/etl/build.mjs",
     "etl:hts": "node scripts/etl/hts.mjs",
+    "etl:eu": "node scripts/etl/euTariff.mjs",
     "etl:verify": "node scripts/etl/verify.mjs",
     "icons": "node scripts/branding/build-icons.mjs"
   },

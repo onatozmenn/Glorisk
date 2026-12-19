@@ -4,12 +4,14 @@ import { Printer, X } from 'lucide-react';
 import {
   DEFAULT_INPUTS,
   ENTRY_MODES,
+  MAX_TARIFF,
   compareScenarios,
   computeProfit,
   tariffSensitivity,
 } from '../lib/profitModel.js';
 import { ECONOMIC_INDICATORS, GOVERNANCE_INDICATORS } from '../lib/riskModel.js';
-import { formatDate, formatValue } from '../lib/format.js';
+import { formatDate, formatPercentPoints, formatValue } from '../lib/format.js';
+import { isEuMemberId } from '../lib/tariffRegimes.js';
 import { useI18n } from '../i18n.jsx';
 import HsCodePicker from './HsCodePicker.jsx';
 import { Button } from './ui/button.jsx';
@@ -131,6 +133,11 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
     () => countries.find((country) => country.id === selectedId) ?? countries.find((country) => country.id === 'USA') ?? countries[0],
     [countries, selectedId],
   );
+  const targetIsEu = isEuMemberId(target?.id);
+  const defaultRegime = targetIsEu ? 'eu' : 'us';
+  const [regimeOverride, setRegimeOverride] = useState(null);
+  const regime = regimeOverride && regimeOverride.targetIsEu === targetIsEu ? regimeOverride.regime : defaultRegime;
+  const activeHsLine = hsLine && (hsLine.regime ?? 'us') === regime ? hsLine : null;
   const originCountry = countries.find((country) => country.id === origin);
   const result = useMemo(() => computeProfit(form), [form]);
   const bars = useMemo(() => tariffSensitivity(form), [form]);
@@ -149,14 +156,29 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
   const money = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
   const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
   const countryItems = countries.map((country) => ({ value: country.id, label: countryName(country) }));
-  const dutyPercent = Math.round(Number(form.tariff || 0) * 100);
+  const duty = Number(form.tariff || 0) * 100;
+  const dutyText = formatPercentPoints(duty, locale);
   const targetName = countryName(target);
   const onHsChange = (line) => {
     setHsLine(line);
     const rate = line?.parsed?.adValorem;
-    if (rate !== null && rate !== undefined) setForm((previous) => ({ ...previous, tariff: rate }));
+    // The model caps duty at 100%; a line above that is shown in the picker
+    // but never silently clamped into the slider and arithmetic.
+    if (rate !== null && rate !== undefined && rate <= MAX_TARIFF) {
+      setForm((previous) => ({ ...previous, tariff: rate }));
+    }
   };
-  const hsApplied = Boolean(hsLine) && Math.abs(Number(form.tariff) - (hsLine.parsed.adValorem ?? -1)) < 1e-9;
+  const hsApplied =
+    Boolean(activeHsLine) && activeHsLine.parsed.adValorem !== null && activeHsLine.parsed.adValorem !== undefined &&
+    Math.abs(Number(form.tariff) - activeHsLine.parsed.adValorem) < 1e-9;
+  const onRegimeChange = (nextRegime) => {
+    setRegimeOverride({ targetIsEu, regime: nextRegime });
+    setHsLine(null);
+  };
+  const closeReport = () => {
+    setHsLine(null);
+    onClose();
+  };
   const originName = originCountry ? countryName(originCountry) : '';
   const sectorName = sector.trim() || copy.report.noSector;
   const confidence = confidenceText(target.confidence);
@@ -170,7 +192,7 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
     .slice(0, 3);
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+    <Dialog open={open} onOpenChange={(next) => { if (!next) closeReport(); }}>
       <DialogContent showCloseButton={false} className="flex max-h-[92vh] w-full max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
         <DialogHeader className="flex flex-row flex-wrap items-center gap-2 border-b border-border px-5 py-3">
           <DialogTitle className="mr-auto text-lg font-semibold">{copy.report.title}</DialogTitle>
@@ -196,15 +218,15 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
             <Label htmlFor="report-duty" className="text-[10px] uppercase tracking-wider text-muted-foreground">{copy.report.duty}</Label>
             <Slider
               id="report-duty"
-              value={[dutyPercent]}
+              value={[duty]}
               onValueChange={(next) => setForm((previous) => ({ ...previous, tariff: (Array.isArray(next) ? next[0] : next) / 100 }))}
               min={0}
               max={100}
-              step={1}
+              step={0.1}
               aria-label={copy.report.duty}
               className="w-24 [&_[data-slot=slider-range]]:bg-gradient-to-r [&_[data-slot=slider-range]]:from-emerald-500 [&_[data-slot=slider-range]]:via-amber-500 [&_[data-slot=slider-range]]:to-rose-500"
             />
-            <span className="w-8 font-mono text-xs text-foreground/80">{dutyPercent}%</span>
+            <span className="w-10 text-right font-mono text-xs text-foreground/80">{dutyText}%</span>
           </div>
           <Button variant="secondary" size="sm" onClick={() => window.print()} title={copy.report.printHint}>
             <Printer /> {copy.report.print}
@@ -247,7 +269,7 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
                 <Figure label={copy.report.margin} value={result.margin === null ? '—' : percent.format(result.margin)} />
               </div>
               <p>{target.score !== null ? copy.report.execRisk(targetName, Math.round(target.score), target.band ? bandLabel(target.band) : '', target.rank, countries.filter((country) => country.score !== null).length) : copy.report.execNoRisk(targetName)}</p>
-              <p>{copy.report.execFinance(dutyPercent, money.format(result.pretaxProfit), money.format(result.annualRevenue), result.margin === null ? '—' : percent.format(result.margin))}</p>
+              <p>{copy.report.execFinance(dutyText, money.format(result.pretaxProfit), money.format(result.annualRevenue), result.margin === null ? '—' : percent.format(result.margin))}</p>
               <p className="text-[11px] text-neutral-500">{copy.report.execNote}</p>
             </Section>
 
@@ -262,7 +284,7 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
             {/* 03 Tariffs, tax, regulation */}
             <Section number="03" title={copy.report.sections.tariffs}>
               <p>
-                {copy.report.dutyUsed}: <strong className="font-mono">{dutyPercent}%</strong>. {copy.report.dutyUsedNote}
+                {copy.report.dutyUsed}: <strong className="font-mono">{dutyText}%</strong>. {copy.report.dutyUsedNote}
               </p>
               <div className="grid grid-cols-2 gap-2">
                 <Figure
@@ -277,10 +299,20 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
                 />
               </div>
               <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
-                {copy.report.dataGap('Access2Markets · Section 301 (chapter 99) · rules of origin')}
+                {copy.report.tariffGap}
               </p>
-              <HsCodePicker id="report-hs" value={hsLine} onChange={onHsChange} applied={hsApplied} />
-              <p className="text-[11px] text-neutral-500">{copy.report.htsNote}</p>
+              <HsCodePicker
+                id="report-hs"
+                value={activeHsLine}
+                onChange={onHsChange}
+                applied={hsApplied}
+                regime={regime}
+                onRegimeChange={onRegimeChange}
+                originIso2={originCountry?.iso2 ?? ''}
+                destinationIso2={targetIsEu ? target.iso2 ?? '' : ''}
+                variant="light"
+              />
+              <p className="text-[11px] text-neutral-500">{regime === 'eu' ? copy.report.euRateNote : copy.report.htsNote}</p>
             </Section>
 
             {/* 04 Sector-specific risk */}
@@ -323,7 +355,7 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
                   <tbody>
                     {bars.map((bar) => (
                       <tr key={bar.tariff} className="border-b border-neutral-100">
-                        <td className="w-14 py-1 font-mono text-neutral-600">{Math.round(bar.tariff * 100)}%</td>
+                        <td className="w-14 py-1 font-mono text-neutral-600">{formatPercentPoints(bar.tariff * 100, locale)}%</td>
                         <td className="py-1">
                           <span className="block h-1.5 rounded-full bg-neutral-200">
                             <span
@@ -346,7 +378,7 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
                 {['best', 'base', 'worst'].map((name) => (
                   <div key={name} className="rounded-md border border-neutral-200 p-2">
                     <span className="block text-[10px] uppercase tracking-wider text-neutral-500">{copy.report[name]}</span>
-                    <span className="block text-[11px] text-neutral-500">{copy.report.dutyScenario(Math.round(scenario[name].inputs.tariff * 100))}</span>
+                    <span className="block text-[11px] text-neutral-500">{copy.report.dutyScenario(formatPercentPoints(scenario[name].inputs.tariff * 100, locale))}</span>
                     <span className={`mt-1 block font-mono text-sm ${scenario[name].pretaxProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                       {money.format(scenario[name].pretaxProfit)}
                     </span>
@@ -396,6 +428,7 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
             <Section number="08" title={copy.report.sections.sources}>
               <ul className="list-disc space-y-0.5 pl-5 text-[12px]">
                 <li>{copy.report.sourcesData}</li>
+                <li>{copy.report.sourcesTariffs}</li>
                 <li>{copy.report.sourcesModel}</li>
                 <li>{copy.report.sourcesValidation}</li>
               </ul>
