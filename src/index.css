@@ -194,6 +194,18 @@ body {
   pointer-events: none;
 }
 
+.leaflet-microstates-pane path.microstate-marker:focus {
+  outline: none;
+}
+
+.leaflet-microstates-pane path.microstate-marker:focus-visible {
+  outline: 2px solid #fafafa;
+  outline-offset: 3px;
+  stroke: #ffffff !important;
+  stroke-width: 2.6px !important;
+  filter: drop-shadow(0 0 5px rgb(250 250 250 / 88%));
+}
+
 .glorisk-water-label span {
   position: absolute;
   left: 0;

@@ -235,6 +235,82 @@ function CountryLabels({ byId, anchors, selectedId, bottomInset = 0 }) {
 }
 
 /**
+ * One microstate SVG marker. Beyond mouse events, the Leaflet path element is
+ * exposed as a keyboard-focusable button: Tab reaches it, focus opens the
+ * tooltip and enlarges the marker, and Enter/Space selects the country.
+ */
+function MicrostateMarker({
+  id,
+  center,
+  radius,
+  pathOptions,
+  tooltipText,
+  ariaLabel,
+  selected,
+  renderer,
+  onSelect,
+  onHover,
+  onLeave,
+}) {
+  const markerRef = useRef(null);
+
+  useEffect(() => {
+    const layer = markerRef.current;
+    const element = layer?.getElement?.();
+    if (!element) return undefined;
+    element.setAttribute('tabindex', '0');
+    element.setAttribute('role', 'button');
+    element.setAttribute('aria-label', ariaLabel);
+    if (selected) element.setAttribute('aria-current', 'true');
+    else element.removeAttribute('aria-current');
+    const handleFocus = () => {
+      onHover(id);
+      layer.openTooltip?.();
+    };
+    const handleBlur = () => {
+      onLeave(id);
+      layer.closeTooltip?.();
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+        event.preventDefault();
+        event.stopPropagation();
+        onSelect(id);
+      }
+    };
+    element.addEventListener('focus', handleFocus);
+    element.addEventListener('blur', handleBlur);
+    element.addEventListener('keydown', handleKeyDown);
+    return () => {
+      element.removeEventListener('focus', handleFocus);
+      element.removeEventListener('blur', handleBlur);
+      element.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [id, ariaLabel, selected, onSelect, onHover, onLeave]);
+
+  return (
+    <CircleMarker
+      ref={markerRef}
+      center={center}
+      radius={radius}
+      pathOptions={pathOptions}
+      pane="microstates"
+      renderer={renderer}
+      eventHandlers={{
+        click: () => onSelect(id),
+        mouseover: () => onHover(id),
+        mouseout: () => onLeave(id),
+      }}
+    >
+      <Tooltip direction="top" offset={[0, -4]} opacity={1} className="glorisk-tooltip" sticky>
+        <strong>{tooltipText.name}</strong>
+        <span>{tooltipText.meta}</span>
+      </Tooltip>
+    </CircleMarker>
+  );
+}
+
+/**
  * Clickable microstate markers with collision-aware layout. At low zoom,
  * markers that would overlap are fanned apart in screen pixels with hairlines
  * back to their true coordinates; as the map zooms in they settle onto their
@@ -246,6 +322,11 @@ function MicrostateMarkers({ markers, byId, selectedId, bandFilter, onSelect, re
   const map = useMap();
   const [zoom, setZoom] = useState(() => map.getZoom());
   const [hoveredId, setHoveredId] = useState(null);
+  const handleHover = useCallback((id) => setHoveredId(id), []);
+  const handleLeave = useCallback(
+    (id) => setHoveredId((current) => (current === id ? null : current)),
+    [],
+  );
 
   useEffect(() => {
     const onZoomEnd = () => {
@@ -276,30 +357,26 @@ function MicrostateMarkers({ markers, byId, selectedId, bandFilter, onSelect, re
         const hovered = hoveredId === position.id;
         const { radius, ...pathOptions } = computeMarkerStyle(position.id, { byId, selectedId, bandFilter }, hovered);
         pathOptions.className = `microstate-marker microstate-${position.id}`;
-        const text = mapTooltipText(country, null, {
+        const tooltipText = mapTooltipText(country, null, {
           countryName,
           bandLabel,
           noData: copy.country.noData,
         });
         return (
-          <CircleMarker
+          <MicrostateMarker
             key={position.id}
+            id={position.id}
             center={[position.latitude, position.longitude]}
             radius={radius}
             pathOptions={pathOptions}
-            pane="microstates"
+            tooltipText={tooltipText}
+            ariaLabel={copy.map.markerAria(tooltipText.name, tooltipText.meta)}
+            selected={selectedId === position.id}
             renderer={renderer}
-            eventHandlers={{
-              click: () => onSelect(position.id),
-              mouseover: () => setHoveredId(position.id),
-              mouseout: () => setHoveredId((current) => (current === position.id ? null : current)),
-            }}
-          >
-            <Tooltip direction="top" offset={[0, -4]} opacity={1} className="glorisk-tooltip" sticky>
-              <strong>{text.name}</strong>
-              <span>{text.meta}</span>
-            </Tooltip>
-          </CircleMarker>
+            onSelect={onSelect}
+            onHover={handleHover}
+            onLeave={handleLeave}
+          />
         );
       })}
     </>
