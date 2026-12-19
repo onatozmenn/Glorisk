@@ -306,12 +306,13 @@ function MicrostateMarkers({ markers, byId, selectedId, bandFilter, onSelect, re
   );
 }
 
-export default function MapView({ geometry, byId, selectedId, bandFilter, basemap, bottomInset = 0, onSelect }) {
+export default function MapView({ geometry, byId, selectedId, bandFilter, basemap, bottomInset = 0, bottomSheetOpen = false, onSelect }) {
   const { copy, countryName, bandLabel, language } = useI18n();
   const mapRef = useRef(null);
   const layerRef = useRef(null);
   const bottomInsetRef = useRef(bottomInset);
   bottomInsetRef.current = bottomInset;
+  const focusedRef = useRef({ id: null, inset: null });
   // MapContainer renders its children only once Leaflet is ready, so the layer
   // is not available during the parent's first round of effects.
   const [layerReady, setLayerReady] = useState(false);
@@ -397,9 +398,24 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
   }, []);
 
   useEffect(() => {
-    if (!selectedId || !layerReady) return;
-    focusCountry(selectedId);
-  }, [selectedId, layerReady, focusCountry]);
+    if (!selectedId) {
+      focusedRef.current = { id: null, inset: null };
+      return;
+    }
+    if (!layerReady) return;
+    // Wait for the actual sheet measurement before flying on mobile.
+    if (bottomSheetOpen && !(bottomInset > 0)) return;
+    const inset = bottomSheetOpen ? bottomInset : 0;
+    const previous = focusedRef.current;
+    if (previous.id === selectedId) {
+      // Opening a dialog hides the sheet without changing the selection; do
+      // not refly behind it. A changed measured inset means rotation/resize
+      // while the sheet is visible, so recentre for the new visible strip.
+      if (!bottomSheetOpen || previous.inset === inset) return;
+    }
+    focusedRef.current = { id: selectedId, inset };
+    focusCountry(selectedId, inset);
+  }, [selectedId, layerReady, bottomInset, bottomSheetOpen, focusCountry]);
 
   const onEachFeature = useCallback((feature, layer) => {
     layer.bindTooltip(tooltipFor(feature.id, feature), {
