@@ -9,8 +9,9 @@ import {
   labelAnchorsFromGeometry,
   layoutCountryLabels,
   layoutHydroLabels,
+  visibleLabelBounds,
 } from './mapLabels.js';
-import { projectToPixel } from './mapData.js';
+import { projectToPixel, unprojectFromPixel } from './mapData.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const geometry = JSON.parse(fs.readFileSync(path.join(root, 'public/data/world.geo.json'), 'utf8'));
@@ -200,6 +201,36 @@ describe('mapLabels', () => {
     for (const country of unselected) {
       for (const water of compactCore) expect(overlaps(country, water)).toBe(false);
     }
+  });
+
+  it('clamps label bounds above the mobile sheet and drops labels hidden behind it', () => {
+    const full = { minX: 0, minY: 0, maxX: 390, maxY: 796 };
+    expect(visibleLabelBounds(full, 0)).toBe(full);
+    expect(visibleLabelBounds(full, 573)).toEqual({ minX: 0, minY: 0, maxX: 390, maxY: 223 });
+
+    const center = projectToPixel(25, 10, 2);
+    const bounds = { minX: center.x - 195, minY: center.y - 398, maxX: center.x + 195, maxY: center.y + 398 };
+    const visible = visibleLabelBounds(bounds, 573);
+    const north = unprojectFromPixel(center.x, bounds.minY + 80, 2);
+    const south = unprojectFromPixel(center.x, bounds.maxY - 80, 2);
+    const entries = [
+      { id: 'N', label: 'Kuzey', latitude: north.latitude, longitude: north.longitude, area: 10 },
+      { id: 'S', label: 'Güney', latitude: south.latitude, longitude: south.longitude, area: 10 },
+    ];
+    const hidden = layoutCountryLabels(entries, 2, { bounds: visible });
+    expect(hidden.map((entry) => entry.id)).toEqual(['N']);
+    for (const entry of hidden) expect(entry.bottom).toBeLessThanOrEqual(visible.maxY - 2);
+    // Selected country is still kept even when its box would sit behind the sheet.
+    const selected = layoutCountryLabels(entries, 2, { bounds: visible, selectedId: 'S' });
+    expect(selected[0]).toMatchObject({ id: 'S', selected: true });
+    // Water labels obey the same clamped bounds.
+    const waters = layoutHydroLabels(
+      [{ id: 'north-sea', label: 'Kuzey Denizi', latitude: north.latitude, longitude: north.longitude, kind: 'sea', minZoom: 2 }],
+      2,
+      { bounds: visible },
+    );
+    expect(waters).toHaveLength(1);
+    expect(waters[0].bottom).toBeLessThanOrEqual(visible.maxY - 2);
   });
 
   it('falls back cleanly when anchors are missing or malformed', () => {

@@ -18,6 +18,7 @@ import {
   labelAnchorsFromGeometry,
   layoutCountryLabels,
   layoutHydroLabels,
+  visibleLabelBounds,
 } from '../lib/mapLabels.js';
 
 const BASEMAPS = {
@@ -108,7 +109,7 @@ function MapPanes() {
  * the panels and tooltips, and are greedily decluttered so selected and larger
  * countries win at low zoom while more labels appear as the map zooms in.
  */
-function CountryLabels({ byId, anchors, selectedId }) {
+function CountryLabels({ byId, anchors, selectedId, bottomInset = 0 }) {
   const { countryName } = useI18n();
   const map = useMap();
   const [view, setView] = useState(() => {
@@ -154,11 +155,17 @@ function CountryLabels({ byId, anchors, selectedId }) {
     return list;
   }, [byId, anchors, countryName]);
 
-  const compactView = view.bounds.maxX - view.bounds.minX < 480;
+  const layoutBounds = useMemo(
+    () => visibleLabelBounds(view.bounds, bottomInset),
+    [view.bounds, bottomInset],
+  );
+  // Labels only occupy the strip above the mobile detail sheet, so nothing is
+  // rendered behind the panel and hidden boxes never consume collision space.
+  const compactView = layoutBounds.maxX - layoutBounds.minX < 480;
   const { placed, waters } = useMemo(() => {
     if (!compactView) {
-      const countryPlaced = layoutCountryLabels(entries, view.zoom, { selectedId, bounds: view.bounds });
-      const waterPlaced = layoutHydroLabels(HYDRO_LABELS, view.zoom, { bounds: view.bounds, occupied: countryPlaced });
+      const countryPlaced = layoutCountryLabels(entries, view.zoom, { selectedId, bounds: layoutBounds });
+      const waterPlaced = layoutHydroLabels(HYDRO_LABELS, view.zoom, { bounds: layoutBounds, occupied: countryPlaced });
       return { placed: countryPlaced, waters: waterPlaced };
     }
     // Narrow maps (phones): reserve the core Turkish seas first, protecting
@@ -168,20 +175,20 @@ function CountryLabels({ byId, anchors, selectedId }) {
     const core = layoutHydroLabels(
       HYDRO_LABELS.filter((entry) => entry.compactCore),
       view.zoom,
-      { bounds: view.bounds, occupied: selectedBox ? [selectedBox] : [], compact: true },
+      { bounds: layoutBounds, occupied: selectedBox ? [selectedBox] : [], compact: true },
     );
     const countryPlaced = layoutCountryLabels(entries, view.zoom, {
       selectedId,
-      bounds: view.bounds,
+      bounds: layoutBounds,
       occupied: core,
     });
     const extra = layoutHydroLabels(
       HYDRO_LABELS.filter((entry) => !entry.compactCore),
       view.zoom,
-      { bounds: view.bounds, occupied: [...countryPlaced, ...core], compact: true },
+      { bounds: layoutBounds, occupied: [...countryPlaced, ...core], compact: true },
     );
     return { placed: countryPlaced, waters: [...core, ...extra] };
-  }, [entries, view, selectedId, compactView]);
+  }, [entries, view.zoom, layoutBounds, selectedId, compactView]);
 
   return (
     <>
@@ -475,7 +482,7 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
         )}
         {language !== 'tr' && <TileLayer url={tiles.labels} pane="labels" />}
         {language === 'tr' && labelAnchors && (
-          <CountryLabels byId={byId} anchors={labelAnchors} selectedId={selectedId} />
+          <CountryLabels byId={byId} anchors={labelAnchors} selectedId={selectedId} bottomInset={bottomInset} />
         )}
         <ZoomControl position="bottomright" zoomInTitle={copy.map.zoomIn} zoomOutTitle={copy.map.zoomOut} />
       </MapContainer>

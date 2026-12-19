@@ -96,7 +96,9 @@ its name, score, rank and band; two compact controls at the top right center the
 selected country and reset the view to the world. On mobile the focus flight
 uses asymmetric bottom padding equal to the 68dvh detail sheet, so the selected
 polygon or microstate is centred in the visible strip above the panel instead
-of behind it.
+of behind it; the country and hydro label layout is clamped to the same visible
+strip, so nothing is rendered behind the sheet and hidden boxes never consume
+collision slots.
 
 In Turkish the English Esri reference-label tiles are replaced with a
 collision-aware layer of **Turkish country labels** generated from the same
