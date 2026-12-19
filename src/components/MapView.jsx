@@ -11,7 +11,10 @@ import {
 import {
   escapeHtml,
   hasCoordinates,
+  isClientRectInViewport,
+  isFeatureTabbable,
   isMarkerTabbable,
+  isPolygonInViewport,
   layoutMarkerPositions,
   mapTooltipHtml,
   mapTooltipText,
@@ -30,6 +33,10 @@ import {
   readMapViewport,
   subscribeMapViewport,
 } from '../lib/mapViewport.js';
+import {
+  countryPolygonClassName,
+  syncCountryPolygon,
+} from '../lib/countryA11y.js';
 import {
   microstateClassName,
   nextFocusedMarkerId,
@@ -119,6 +126,207 @@ function MapResizeSync() {
   const map = useMap();
   useEffect(() => observeMapResize(map), [map]);
   return null;
+}
+
+/**
+ * Country polygons rendered as keyboard-focusable SVG paths. Mouse hover
+ * keeps the original lift-to-front styling, while focus opens the same
+ * tooltip, Enter/Space selects the country and only visible polygons sit in
+ * the tab order (plus a selected polygon while it holds focus through a
+ * fly-to, matching the microstate marker rules).
+ */
+function CountryPolygons({
+  geometry,
+  byId,
+  selectedId,
+  bandFilter,
+  bottomInset = 0,
+  onSelect,
+  renderer,
+  onLayer,
+}) {
+  const { copy, countryName, bandLabel } = useI18n();
+  const map = useMap();
+  const [layer, setLayer] = useState(null);
+  const [view, setView] = useState(() => readMapViewport(map));
+  const [moving, setMoving] = useState(false);
+  const [focusedId, setFocusedId] = useState(null);
+  const layersById = useRef(new Map());
+  const markerAria = copy.map.markerAria;
+  const noData = copy.country.noData;
+  const latest = useRef({ byId, selectedId, bandFilter, onSelect, countryName, bandLabel });
+  useEffect(() => {
+    latest.current = { byId, selectedId, bandFilter, onSelect, countryName, bandLabel };
+  }, [byId, selectedId, bandFilter, onSelect, countryName, bandLabel]);
+
+  const handleLayer = useCallback(
+    (instance) => {
+      setLayer(instance);
+      onLayer?.(instance);
+    },
+    [onLayer],
+  );
+
+  useEffect(
+    () =>
+      subscribeMapViewport(map, setView, {
+        onMoveStart: () => setMoving(true),
+        onMoveEnd: () => setMoving(false),
+      }),
+    [map],
+  );
+
+  const tooltipFor = useCallback((iso3, feature) => {
+    const state = latest.current;
+    return mapTooltipHtml(state.byId.get(iso3), feature, {
+      countryName: state.countryName,
+      bandLabel: state.bandLabel,
+      noData,
+    });
+  }, [noData]);
+
+  const styleFor = useCallback((feature) => computePolygonStyle(feature.id, latest.current), []);
+
+  const hoverPolygon = useCallback((id, lift = false) => {
+    const target = layersById.current.get(id);
+    if (!target) return;
+    target.setStyle({ weight: 2, color: '#ffffff' });
+    if (lift) target.bringToFront();
+  }, []);
+
+  const leavePolygon = useCallback((id) => {
+    const target = layersById.current.get(id);
+    if (!target) return;
+    target.setStyle(computePolygonStyle(id, latest.current));
+  }, []);
+
+  const handleHover = useCallback((id) => hoverPolygon(id, false), [hoverPolygon]);
+  const handleSelect = useCallback((id) => {
+    latest.current.onSelect(id);
+  }, []);
+  const handleFocusChange = useCallback((id, focused) => {
+    setFocusedId((current) => nextFocusedMarkerId(current, id, focused));
+  }, []);
+
+  const onEachFeature = useCallback(
+    (feature, polygon) => {
+      const iso3 = feature?.id;
+      layersById.current.set(iso3, polygon);
+      polygon.options.className = countryPolygonClassName(iso3);
+      polygon.bindTooltip(tooltipFor(iso3, feature), {
+        sticky: true,
+        direction: 'top',
+        className: 'glorisk-tooltip',
+        opacity: 1,
+      });
+      polygon.on({
+        mouseover: (event) => hoverPolygon(event.target.feature?.id, true),
+        mouseout: (event) => leavePolygon(event.target.feature?.id),
+        click: (event) => {
+          const id = event.target.feature?.id;
+          if (latest.current.byId.has(id)) latest.current.onSelect(id);
+        },
+      });
+    },
+    [hoverPolygon, leavePolygon, tooltipFor],
+  );
+
+  useEffect(() => {
+    if (!layer) return;
+    layer.eachLayer((polygon) => {
+      const iso3 = polygon.feature?.id;
+      polygon.setStyle(computePolygonStyle(iso3, latest.current));
+      polygon.setTooltipContent(tooltipFor(iso3, polygon.feature));
+    });
+  }, [layer, byId, selectedId, bandFilter, onSelect, noData, countryName, bandLabel, tooltipFor]);
+
+  const focusedSelectedId = selectedId && focusedId === selectedId ? selectedId : null;
+
+  useEffect(() => {
+    if (!layer) return undefined;
+    const cleanups = [];
+    const containerRect = map.getContainer().getBoundingClientRect();
+    layer.eachLayer((polygon) => {
+      const iso3 = polygon.feature?.id;
+      const element = polygon.getElement?.();
+      if (!element) return;
+      const country = byId.get(iso3);
+      if (!country) {
+        element.setAttribute('tabindex', '-1');
+        element.setAttribute('aria-hidden', 'true');
+        element.removeAttribute('role');
+        element.removeAttribute('aria-label');
+        element.removeAttribute('aria-current');
+        return;
+      }
+      const tooltipText = mapTooltipText(country, polygon.feature, {
+        countryName,
+        bandLabel,
+        noData,
+      });
+      const geo = polygon.getBounds?.();
+      const geoInView = geo
+        ? isPolygonInViewport(
+            { north: geo.getNorth(), south: geo.getSouth(), west: geo.getWest(), east: geo.getEast() },
+            view.bounds,
+            view.zoom,
+            { bottomInset },
+          )
+        : false;
+      const inViewport =
+        geoInView &&
+        isClientRectInViewport(element.getBoundingClientRect(), containerRect, { bottomInset });
+      const selected = selectedId === iso3;
+      const tabbable = isFeatureTabbable({
+        inViewport,
+        selected,
+        focused: focusedSelectedId === iso3,
+        moving,
+      });
+      cleanups.push(
+        syncCountryPolygon(element, polygon, {
+          id: iso3,
+          ariaLabel: markerAria(tooltipText.name, tooltipText.meta),
+          selected,
+          tabbable,
+          onSelect: handleSelect,
+          onHover: handleHover,
+          onLeave: leavePolygon,
+          onFocusChange: handleFocusChange,
+        }),
+      );
+    });
+    return () => {
+      for (const cleanup of cleanups) cleanup();
+    };
+  }, [
+    layer,
+    view,
+    moving,
+    focusedSelectedId,
+    selectedId,
+    bottomInset,
+    byId,
+    countryName,
+    bandLabel,
+    markerAria,
+    noData,
+    handleSelect,
+    handleHover,
+    leavePolygon,
+    handleFocusChange,
+    map,
+  ]);
+
+  return (
+    <GeoJSON
+      ref={handleLayer}
+      data={geometry}
+      renderer={renderer}
+      style={styleFor}
+      onEachFeature={onEachFeature}
+    />
+  );
 }
 
 /**
@@ -382,7 +590,7 @@ function MicrostateMarkers({ markers, byId, selectedId, bandFilter, bottomInset 
 }
 
 export default function MapView({ geometry, byId, selectedId, bandFilter, basemap, bottomInset = 0, bottomSheetOpen = false, onSelect }) {
-  const { copy, countryName, bandLabel, language } = useI18n();
+  const { copy, language } = useI18n();
   const mapRef = useRef(null);
   const layerRef = useRef(null);
   const bottomInsetRef = useRef(bottomInset);
@@ -398,18 +606,14 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
   // MapContainer renders its children only once Leaflet is ready, so the layer
   // is not available during the parent's first round of effects.
   const [layerReady, setLayerReady] = useState(false);
+  const polygonRenderer = useMemo(() => createSvgRenderer({ padding: 0.5 }), []);
   const markerRenderer = useMemo(() => createSvgRenderer({ pane: 'microstates', padding: 0.5 }), []);
-  // Leaflet event handlers are bound once, so they read the latest props from
-  // here rather than from a stale closure.
-  const latest = useRef({
-    byId,
-    selectedId,
-    bandFilter,
-    onSelect,
-    countryName,
-    bandLabel,
-    noData: copy.country.noData,
-  });
+  // Leaflet event handlers are bound once, so they read the latest countries
+  // map from here rather than from a stale closure.
+  const latest = useRef({ byId });
+  useEffect(() => {
+    latest.current = { byId };
+  }, [byId]);
 
   const polygonIds = useMemo(
     () => new Set((geometry?.features ?? []).map((feature) => feature.id)),
@@ -428,24 +632,6 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
     layerRef.current = layer;
     setLayerReady(Boolean(layer));
   }, []);
-
-  const tooltipFor = useCallback((iso3, feature) => {
-    const state = latest.current;
-    return mapTooltipHtml(state.byId.get(iso3), feature, {
-      countryName: state.countryName,
-      bandLabel: state.bandLabel,
-      noData: state.noData,
-    });
-  }, []);
-
-  useEffect(() => {
-    latest.current = { byId, selectedId, bandFilter, onSelect, countryName, bandLabel, noData: copy.country.noData };
-    layerRef.current?.eachLayer((layer) => {
-      const iso3 = layer.feature?.id;
-      layer.setStyle(computePolygonStyle(iso3, latest.current));
-      layer.setTooltipContent(tooltipFor(iso3, layer.feature));
-    });
-  }, [byId, selectedId, bandFilter, onSelect, copy.country.noData, countryName, bandLabel, tooltipFor]);
 
   const focusCountry = useCallback((iso3, inset = bottomInsetRef.current ?? 0) => {
     const map = mapRef.current;
@@ -504,26 +690,6 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
     focusCountry(selectedId, inset);
   }, [selectedId, layerReady, bottomInset, bottomSheetOpen, focusCountry]);
 
-  const onEachFeature = useCallback((feature, layer) => {
-    layer.bindTooltip(tooltipFor(feature.id, feature), {
-      sticky: true,
-      direction: 'top',
-      className: 'glorisk-tooltip',
-      opacity: 1,
-    });
-    layer.on({
-      mouseover: (event) => {
-        event.target.setStyle({ weight: 2, color: '#ffffff' });
-        event.target.bringToFront();
-      },
-      mouseout: (event) => event.target.setStyle(computePolygonStyle(event.target.feature?.id, latest.current)),
-      click: (event) => {
-        const iso3 = event.target.feature?.id;
-        if (latest.current.byId.has(iso3)) latest.current.onSelect(iso3);
-      },
-    });
-  }, [tooltipFor]);
-
   const selectedCountry = selectedId ? byId.get(selectedId) : null;
   const canFocusSelected = Boolean(
     selectedCountry && (polygonIds.has(selectedId) || hasCoordinates(selectedCountry)),
@@ -571,11 +737,15 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
           className={localizedDarkBase ? 'glorisk-hillshade-base' : undefined}
         />
         {geometry && (
-          <GeoJSON
-            ref={attachLayer}
-            data={geometry}
-            style={(feature) => computePolygonStyle(feature.id, { byId, selectedId, bandFilter })}
-            onEachFeature={onEachFeature}
+          <CountryPolygons
+            geometry={geometry}
+            byId={byId}
+            selectedId={selectedId}
+            bandFilter={bandFilter}
+            bottomInset={bottomInset}
+            onSelect={onSelect}
+            renderer={polygonRenderer}
+            onLayer={attachLayer}
           />
         )}
         {markers.length > 0 && (

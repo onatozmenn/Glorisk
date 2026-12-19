@@ -24,7 +24,7 @@ export function isMarkerSelectKey(key) {
  * before an active marker is blurred out of the tab order, so leaving the
  * viewport still emits blur/tooltip cleanup and clears the focused id.
  */
-export function syncMicrostateMarker(
+export function syncSelectableFeature(
   element,
   layer,
   { id, ariaLabel, selected, tabbable, onSelect, onHover, onLeave, onFocusChange },
@@ -70,4 +70,8 @@ export function syncMicrostateMarker(
     element.removeEventListener('blur', handleBlur);
     element.removeEventListener('keydown', handleKeyDown);
   };
+}
+
+export function syncMicrostateMarker(element, layer, options) {
+  return syncSelectableFeature(element, layer, options);
 }
