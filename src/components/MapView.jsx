@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CircleMarker, GeoJSON, MapContainer, Polyline, TileLayer, Tooltip, ZoomControl, useMap } from 'react-leaflet';
-import { svg as createSvgRenderer } from 'leaflet';
+import { CircleMarker, GeoJSON, MapContainer, Marker, Polyline, TileLayer, Tooltip, ZoomControl, useMap } from 'react-leaflet';
+import { divIcon, svg as createSvgRenderer } from 'leaflet';
 import { Globe2, LocateFixed } from 'lucide-react';
 
 import { useI18n } from '../i18n.jsx';
 import {
+  escapeHtml,
   hasCoordinates,
   layoutMarkerPositions,
   mapTooltipHtml,
   mapTooltipText,
   missingPolygonMarkers,
 } from '../lib/mapData.js';
+import { labelAnchorsFromGeometry, layoutCountryLabels } from '../lib/mapLabels.js';
 
 const BASEMAPS = {
   dark: {
@@ -65,8 +67,9 @@ function computeMarkerStyle(iso3, { byId, selectedId, bandFilter }, hovered = fa
 }
 
 /**
- * Dedicated panes: microstate markers above the choropleth canvas, place names
- * above both. Creating panes is idempotent and runs before the layers mount.
+ * Dedicated panes: microstate markers above the choropleth canvas, localized
+ * country labels above both, and the optional Esri reference labels on top.
+ * Creating panes is idempotent and runs before the layers mount.
  */
 function MapPanes() {
   const map = useMap();
@@ -74,12 +77,86 @@ function MapPanes() {
     const pane = map.createPane('microstates');
     pane.style.zIndex = '420';
   }
+  if (!map.getPane('country-labels')) {
+    const pane = map.createPane('country-labels');
+    pane.style.zIndex = '448';
+    pane.style.pointerEvents = 'none';
+    pane.setAttribute('aria-hidden', 'true');
+  }
   if (!map.getPane('labels')) {
     const pane = map.createPane('labels');
     pane.style.zIndex = '450';
     pane.style.pointerEvents = 'none';
   }
   return null;
+}
+
+/**
+ * Localized country labels for maps whose basemap reference tiles are in the
+ * wrong language (Turkish). Names come from the same i18n country resolver as
+ * the panels and tooltips, and are greedily decluttered so selected and larger
+ * countries win at low zoom while more labels appear as the map zooms in.
+ */
+function CountryLabels({ byId, anchors, selectedId }) {
+  const { countryName } = useI18n();
+  const map = useMap();
+  const [zoom, setZoom] = useState(() => map.getZoom());
+
+  useEffect(() => {
+    const onZoomEnd = () => setZoom(map.getZoom());
+    map.on('zoomend', onZoomEnd);
+    return () => {
+      map.off('zoomend', onZoomEnd);
+    };
+  }, [map]);
+
+  const entries = useMemo(() => {
+    const list = [];
+    for (const country of byId.values()) {
+      const anchor = anchors.get(country.id);
+      if (!anchor && !hasCoordinates(country)) continue;
+      const latitude = anchor ? anchor.latitude : country.latitude;
+      const longitude = anchor ? anchor.longitude : country.longitude;
+      list.push({
+        id: country.id,
+        label: countryName(country),
+        latitude,
+        longitude,
+        area: anchor?.area ?? 0,
+      });
+    }
+    return list;
+  }, [byId, anchors, countryName]);
+
+  const placed = useMemo(
+    () => layoutCountryLabels(entries, zoom, { selectedId }),
+    [entries, zoom, selectedId],
+  );
+
+  return (
+    <>
+      {placed.map((label) => {
+        const classes = `glorisk-country-label${label.selected ? ' is-selected' : ''}${label.micro ? ' is-micro' : ''}`;
+        const icon = divIcon({
+          className: classes,
+          html: `<span>${escapeHtml(label.label)}</span>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        });
+        return (
+          <Marker
+            key={label.id}
+            position={[label.latitude, label.longitude]}
+            icon={icon}
+            pane="country-labels"
+            interactive={false}
+            keyboard={false}
+            zIndexOffset={label.selected ? 1000 : 0}
+          />
+        );
+      })}
+    </>
+  );
 }
 
 /**
@@ -181,6 +258,10 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
   const markers = useMemo(
     () => missingPolygonMarkers([...byId.values()], polygonIds),
     [byId, polygonIds],
+  );
+  const labelAnchors = useMemo(
+    () => (language === 'tr' && geometry ? labelAnchorsFromGeometry(geometry) : null),
+    [language, geometry],
   );
 
   const attachLayer = useCallback((layer) => {
@@ -309,6 +390,9 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
           />
         )}
         {language !== 'tr' && <TileLayer url={tiles.labels} pane="labels" />}
+        {language === 'tr' && labelAnchors && (
+          <CountryLabels byId={byId} anchors={labelAnchors} selectedId={selectedId} />
+        )}
         <ZoomControl position="bottomright" zoomInTitle={copy.map.zoomIn} zoomOutTitle={copy.map.zoomOut} />
       </MapContainer>
 
