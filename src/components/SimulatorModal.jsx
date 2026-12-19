@@ -297,16 +297,6 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
                 <Suspense fallback={<div className="h-[156px] w-full" aria-hidden="true" />}>
                   <ProfitCurve inputs={form} currentDuty={duty} currentProfit={result.pretaxProfit} />
                 </Suspense>
-                <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-0.5 w-3 bg-foreground" />
-                    {copy.simulator.pretaxProfit}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block size-1.5 rounded-full bg-sky-400" />
-                    {copy.simulator.tariff} · {dutyText}%
-                  </span>
-                </div>
               </section>
 
               <p className="border-l-2 border-amber-500/60 pl-3 text-[11px] leading-relaxed text-muted-foreground">

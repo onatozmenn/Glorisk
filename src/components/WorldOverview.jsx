@@ -4,11 +4,50 @@ import { formatDecimal } from '../lib/format.js';
 import { RISK_BANDS, bandFor } from '../lib/riskModel.js';
 import { useI18n } from '../i18n.jsx';
 
-function Stat({ label, value, suffix }) {
+function Distribution({ distribution, scoredCount, bandFilter, onSelectBand, bandLabel, copy }) {
   return (
-    <div className="min-w-0 border-t border-border pt-2.5">
+    <>
+      <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+        {distribution.map(({ band, count }) => (
+          <span
+            key={band.id}
+            className="block h-full"
+            style={{ width: `${(count / scoredCount) * 100}%`, backgroundColor: band.color }}
+          />
+        ))}
+      </div>
+      <div className="mt-2 grid grid-cols-5 gap-1" role="group" aria-label={copy.overview.distribution}>
+        {distribution.map(({ band, count }) => {
+          const active = bandFilter === band.id;
+          const share = Math.round((count / scoredCount) * 100);
+          return (
+            <button
+              key={band.id}
+              type="button"
+              aria-pressed={active}
+              aria-label={`${bandLabel(band)} · ${count} (${share}%)`}
+              onClick={() => onSelectBand?.(active ? 'all' : band.id)}
+              title={`${bandLabel(band)} · ${count} (${share}%)`}
+              className={`flex min-w-0 flex-col gap-1 rounded-md px-1 pb-1 pt-0.5 text-left transition ${
+                active ? 'bg-muted' : 'hover:bg-muted/50'
+              }`}
+            >
+              <span className="block h-0.5 w-full rounded-full" style={{ backgroundColor: band.color }} />
+              <span className="truncate text-[9px] leading-none text-muted-foreground">{copy.legend.shortBands[band.id]}</span>
+              <span className="font-mono text-[11px] leading-none text-foreground/85">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function Stat({ label, value, suffix, compact = false }) {
+  return (
+    <div className={`min-w-0 border-t border-border ${compact ? 'pt-2' : 'pt-2.5'}`}>
       <span className="block truncate text-[9px] font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
-      <span className="mt-1 block font-mono text-lg leading-none text-foreground">
+      <span className={`mt-1 block font-mono leading-none text-foreground ${compact ? 'text-sm' : 'text-lg'}`}>
         {value}
         {suffix && <span className="text-[10px] text-muted-foreground">{suffix}</span>}
       </span>
@@ -29,6 +68,7 @@ export default function WorldOverview({
   onSelectCountry,
   onSelectBand,
   onOpenMethod,
+  compact = false,
 }) {
   const { copy, countryName, regionLabel, bandLabel, locale } = useI18n();
   const [moverMode, setMoverMode] = useState('rising');
@@ -89,6 +129,44 @@ export default function WorldOverview({
   const improving = useMemo(() => movers.filter((entry) => entry.delta < 0).sort((a, b) => a.delta - b.delta).slice(0, 5), [movers]);
   const moverList = moverMode === 'rising' ? rising : improving;
 
+  if (compact) {
+    return (
+      <section className="border-b border-border px-4 py-3" aria-label={copy.overview.title}>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.overview.title}</h3>
+          {onOpenMethod && (
+            <button
+              type="button"
+              onClick={onOpenMethod}
+              className="text-[10px] text-muted-foreground underline decoration-border underline-offset-2 hover:text-foreground"
+            >
+              {copy.overview.method}
+            </button>
+          )}
+        </div>
+        {scored.length === 0 ? (
+          <p className="mt-2 text-[11px] text-muted-foreground">{copy.overview.empty}</p>
+        ) : (
+          <>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              <Stat compact label={copy.overview.countries} value={scored.length} suffix={`/${countries.length}`} />
+              <Stat compact label={copy.overview.median} value={median === null ? '—' : formatDecimal(median, locale, 1)} suffix="/100" />
+              <Stat compact label={copy.overview.topFifth} value={topFifthCount} />
+            </div>
+            <Distribution
+              distribution={distribution}
+              scoredCount={scored.length}
+              bandFilter={bandFilter}
+              onSelectBand={onSelectBand}
+              bandLabel={bandLabel}
+              copy={copy}
+            />
+          </>
+        )}
+      </section>
+    );
+  }
+
   return (
     <aside className="flex h-full flex-col bg-background" aria-label={copy.overview.title}>
       <header className="border-b border-border px-4 py-3">
@@ -113,38 +191,14 @@ export default function WorldOverview({
 
             <section className="border-b border-border px-4 py-4">
               <h3 className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.overview.distribution}</h3>
-              <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                {distribution.map(({ band, count }) => (
-                  <span
-                    key={band.id}
-                    className="block h-full"
-                    style={{ width: `${(count / scored.length) * 100}%`, backgroundColor: band.color }}
-                  />
-                ))}
-              </div>
-              <div className="mt-2 grid grid-cols-5 gap-1" role="group" aria-label={copy.overview.distribution}>
-                {distribution.map(({ band, count }) => {
-                  const active = bandFilter === band.id;
-                  const share = Math.round((count / scored.length) * 100);
-                  return (
-                    <button
-                      key={band.id}
-                      type="button"
-                      aria-pressed={active}
-                      aria-label={`${bandLabel(band)} · ${count} (${share}%)`}
-                      onClick={() => onSelectBand?.(active ? 'all' : band.id)}
-                      title={`${bandLabel(band)} · ${count} (${share}%)`}
-                      className={`flex min-w-0 flex-col gap-1 rounded-md px-1 pb-1 pt-0.5 text-left transition ${
-                        active ? 'bg-muted' : 'hover:bg-muted/50'
-                      }`}
-                    >
-                      <span className="block h-0.5 w-full rounded-full" style={{ backgroundColor: band.color }} />
-                      <span className="truncate text-[9px] leading-none text-muted-foreground">{copy.legend.shortBands[band.id]}</span>
-                      <span className="font-mono text-[11px] leading-none text-foreground/85">{count}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <Distribution
+                distribution={distribution}
+                scoredCount={scored.length}
+                bandFilter={bandFilter}
+                onSelectBand={onSelectBand}
+                bandLabel={bandLabel}
+                copy={copy}
+              />
             </section>
 
             <section className="border-b border-border px-4 py-4">

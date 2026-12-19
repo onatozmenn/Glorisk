@@ -85,6 +85,9 @@ export function CompareRiskRadar({ countries }) {
 
   if (rows.length < 3) return null;
 
+  const names = countries.map((country) => countryName(country)).join(', ');
+  const summary = copy.chartA11y.radar(names, rows.length);
+
   return (
     <section className="rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -98,12 +101,15 @@ export function CompareRiskRadar({ countries }) {
           ))}
         </div>
       </div>
-      <div className="mt-2 h-[230px] w-full sm:h-[270px]" role="img" aria-label={copy.compare.charts.radar}>
+      <div className="mt-2 h-[230px] w-full sm:h-[270px]">
         <ResponsiveContainer width="100%" height="100%">
           <RadarChart
             data={rows}
             outerRadius={compact ? '50%' : '68%'}
             margin={{ top: 8, right: compact ? 26 : 24, bottom: 8, left: compact ? 26 : 24 }}
+            title={copy.compare.charts.radar}
+            desc={summary}
+            aria-label={summary}
           >
             <PolarGrid stroke={CHART.grid} />
             <PolarAngleAxis
@@ -130,7 +136,38 @@ export function CompareRiskRadar({ countries }) {
           </RadarChart>
         </ResponsiveContainer>
       </div>
-      <p className="text-[10px] leading-snug text-muted-foreground">{copy.compare.charts.radarNote}</p>
+      <details className="mt-1 text-[10px] text-muted-foreground">
+        <summary className="cursor-pointer select-none py-0.5 hover:text-foreground">
+          {copy.chartA11y.dataTable(rows.length)}
+        </summary>
+        <div className="mt-1.5 max-h-52 overflow-auto rounded-md border border-border">
+          <table className="w-full border-separate border-spacing-0 text-left text-[10px]">
+            <thead className="sticky top-0 z-10 bg-popover">
+              <tr>
+                <th scope="col" className="px-2.5 py-1.5 font-medium text-muted-foreground">{copy.chartA11y.indicator}</th>
+                {countries.map((country) => (
+                  <th key={country.id} scope="col" className="px-2 py-1.5 text-right font-medium text-muted-foreground">
+                    {countryName(country)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.label}>
+                  <th scope="row" className="border-t border-border/50 px-2.5 py-1 text-left font-normal text-foreground/80">{row.label}</th>
+                  {countries.map((country) => (
+                    <td key={country.id} className="border-t border-border/50 px-2 py-1 text-right font-mono text-foreground/75">
+                      {row[country.id]}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <p className="mt-1 text-[10px] leading-snug text-muted-foreground">{copy.compare.charts.radarNote}</p>
     </section>
   );
 }
@@ -158,6 +195,8 @@ export function CompareTradeBars({ countries, trades, loading = false }) {
   if (!loading && data.length === 0) return null;
 
   const compactMoney = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 });
+  const names = countries.map((country) => countryName(country)).join(', ');
+  const summary = copy.chartA11y.tradeBars(names);
 
   return (
     <section className="rounded-lg border border-border p-3">
@@ -177,31 +216,65 @@ export function CompareTradeBars({ countries, trades, loading = false }) {
       {loading ? (
         <div className="flex h-[230px] items-center justify-center text-[11px] text-muted-foreground sm:h-[270px]">{copy.trade.loading}</div>
       ) : (
-        <div className="mt-2 h-[230px] w-full sm:h-[270px]" role="img" aria-label={copy.compare.charts.trade}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: 10, right: 8, bottom: 0, left: 0 }} barGap={4}>
-              <CartesianGrid stroke={CHART.grid} vertical={false} />
-              <XAxis
-                dataKey="shortName"
-                tickLine={false}
-                axisLine={false}
-                tick={{ fill: CHART.axis, fontSize: 10 }}
-                tickMargin={8}
-                interval={0}
-              />
-              <YAxis
-                tickFormatter={(value) => compactMoney.format(value)}
-                width={54}
-                tickLine={false}
-                axisLine={false}
-                tick={{ fill: CHART.axisDim, fontSize: 9 }}
-              />
-              <Tooltip content={<TradeTooltip />} cursor={{ fill: 'rgba(255,255,255,0.04)' }} wrapperStyle={{ outline: 'none' }} />
-              <Bar dataKey="exports" fill={CHART.colors.exports} radius={[3, 3, 0, 0]} barSize={18} isAnimationActive={false} />
-              <Bar dataKey="imports" fill={CHART.colors.imports} radius={[3, 3, 0, 0]} barSize={18} isAnimationActive={false} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        <>
+          <div className="mt-2 h-[230px] w-full sm:h-[270px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={data}
+                margin={{ top: 10, right: 8, bottom: 0, left: 0 }}
+                barGap={4}
+                title={copy.compare.charts.trade}
+                desc={summary}
+                aria-label={summary}
+              >
+                <CartesianGrid stroke={CHART.grid} vertical={false} />
+                <XAxis
+                  dataKey="shortName"
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: CHART.axis, fontSize: 10 }}
+                  tickMargin={8}
+                  interval={0}
+                />
+                <YAxis
+                  tickFormatter={(value) => compactMoney.format(value)}
+                  width={54}
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: CHART.axisDim, fontSize: 9 }}
+                />
+                <Tooltip content={<TradeTooltip />} cursor={{ fill: 'rgba(255,255,255,0.04)' }} wrapperStyle={{ outline: 'none' }} />
+                <Bar dataKey="exports" fill={CHART.colors.exports} radius={[3, 3, 0, 0]} barSize={18} isAnimationActive={false} />
+                <Bar dataKey="imports" fill={CHART.colors.imports} radius={[3, 3, 0, 0]} barSize={18} isAnimationActive={false} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <details className="mt-1 text-[10px] text-muted-foreground">
+            <summary className="cursor-pointer select-none py-0.5 hover:text-foreground">
+              {copy.chartA11y.dataTable(data.length)}
+            </summary>
+            <div className="mt-1.5 overflow-auto rounded-md border border-border">
+              <table className="w-full border-separate border-spacing-0 text-left text-[10px]">
+                <thead className="bg-popover">
+                  <tr>
+                    <th scope="col" className="px-2.5 py-1.5 font-medium text-muted-foreground">{copy.chartA11y.country}</th>
+                    <th scope="col" className="px-2.5 py-1.5 text-right font-medium text-muted-foreground">{copy.trade.exports}</th>
+                    <th scope="col" className="px-2.5 py-1.5 text-right font-medium text-muted-foreground">{copy.trade.imports}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.map((point) => (
+                    <tr key={point.name}>
+                      <th scope="row" className="border-t border-border/50 px-2.5 py-1 text-left font-normal text-foreground/80">{point.name}</th>
+                      <td className="border-t border-border/50 px-2.5 py-1 text-right font-mono text-foreground/75">{formatCompactUsd(point.exports, locale)}</td>
+                      <td className="border-t border-border/50 px-2.5 py-1 text-right font-mono text-foreground/75">{formatCompactUsd(point.imports, locale)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </>
       )}
     </section>
   );

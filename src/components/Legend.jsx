@@ -23,7 +23,7 @@ export default function Legend({
   };
 
   return (
-    <div className="pointer-events-auto w-[264px] max-w-full rounded-lg border border-border bg-background/90 p-2 backdrop-blur-md sm:w-[360px] sm:p-2.5">
+    <div className="@container pointer-events-auto w-[264px] max-w-full rounded-lg border border-border bg-background/90 p-2 backdrop-blur-md sm:w-[400px] sm:p-2.5">
       {onMetricChange && (
         <div className="mb-2 flex items-center gap-0.5 border-b border-border/70 pb-1.5" role="group" aria-label={copy.map.metricLabel}>
           {MAP_METRICS.map((item) => (
@@ -63,8 +63,8 @@ export default function Legend({
             >
               <span className="block h-1 w-full rounded-full" style={{ backgroundColor: band.color }} />
               <span className={`truncate text-[10px] leading-none ${isActive ? 'text-foreground' : 'text-muted-foreground'}`}>
-                <span className="@min-[460px]:hidden">{copy.legend.shortBands[band.id]}</span>
-                <span className="hidden @min-[460px]:inline">{bandLabel(band)}</span>
+                <span className="@min-[360px]:hidden">{copy.legend.shortBands[band.id]}</span>
+                <span className="hidden @min-[360px]:inline">{bandLabel(band)}</span>
               </span>
               <span className="font-mono text-[9px] leading-none text-muted-foreground/80">{rangeFor(index)}</span>
             </button>

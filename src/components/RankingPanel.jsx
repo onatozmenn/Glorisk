@@ -44,6 +44,22 @@ export default function RankingPanel({
   }, [countries, region, bandFilter, sort, sorts]);
 
   const SortIcon = sorts[sort].icon;
+  const selectedIndex = rows.findIndex((country) => country.id === selectedId);
+  const tabStopIndex = selectedIndex >= 0 ? selectedIndex : 0;
+
+  const onListKeyDown = (event) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const options = [...event.currentTarget.querySelectorAll('[role="option"]')];
+    const currentIndex = options.indexOf(document.activeElement);
+    if (currentIndex === -1 || options.length === 0) return;
+    event.preventDefault();
+    let nextIndex = currentIndex;
+    if (event.key === 'ArrowDown') nextIndex = Math.min(options.length - 1, currentIndex + 1);
+    else if (event.key === 'ArrowUp') nextIndex = Math.max(0, currentIndex - 1);
+    else if (event.key === 'Home') nextIndex = 0;
+    else nextIndex = options.length - 1;
+    if (nextIndex !== currentIndex) options[nextIndex].focus();
+  };
 
   return (
     <div className="flex h-full flex-col">
@@ -104,15 +120,16 @@ export default function RankingPanel({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto" role="listbox" aria-label={copy.ranking.aria}>
+      <div className="min-h-0 flex-1 overflow-y-auto" role="listbox" aria-label={copy.ranking.aria} onKeyDown={onListKeyDown}>
         {rows.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">{copy.ranking.empty}</p>}
-        {rows.map((country) => {
+        {rows.map((country, index) => {
           const isSelected = country.id === selectedId;
           return (
             <button
               key={country.id}
               type="button"
               role="option"
+              tabIndex={index === tabStopIndex ? 0 : -1}
               aria-selected={isSelected}
               onClick={() => onSelect(country.id)}
               className={`flex w-full items-center gap-3 border-l-2 px-4 py-2.5 text-left transition ${

@@ -1,7 +1,7 @@
 /** Small styled tooltip building blocks shared by every Recharts chart. */
 export function TooltipShell({ children, className = '' }) {
   return (
-    <div className={`min-w-[8.5rem] rounded-lg border border-border bg-popover/95 px-2.5 py-2 text-[11px] shadow-xl backdrop-blur-md ${className}`}>
+    <div role="status" aria-live="polite" aria-atomic="true" className={`min-w-[8.5rem] rounded-lg border border-border bg-popover/95 px-2.5 py-2 text-[11px] shadow-xl backdrop-blur-md ${className}`}>
       {children}
     </div>
   );

@@ -62,6 +62,9 @@ export default function App() {
   const simulatorOpen = urlState.view === 'simulator';
   const reportOpen = urlState.view === 'report';
   const compareOpen = urlState.view === 'compare';
+  // A dialog covers the map; keep background panels unmounted while open so
+  // hidden charts never resize to 0x0 (especially during print emulation).
+  const modalOpen = methodologyOpen || findingsOpen || simulatorOpen || reportOpen || compareOpen || searchOpen;
   // Addressable so a view can be linked, but replaced rather than pushed: Back
   // should leave the site, not reopen a dialog.
   const openView = useCallback((view) => setUrlState({ view }, { replace: true }), [setUrlState]);
@@ -139,7 +142,7 @@ export default function App() {
     />
   );
 
-  const detail = selected && (
+  const detail = selected && !modalOpen && (
     <ErrorBoundary>
       <CountryPanel
         key={selected.id}
@@ -280,9 +283,9 @@ export default function App() {
         </main>
 
         {isDesktop && (
-          selected ? (
+          detail ? (
             <div className="w-[21rem] shrink-0 border-l border-border xl:w-[26rem]">{detail}</div>
-          ) : isWide ? (
+          ) : !selected && isWide ? (
             <div className="w-[22rem] shrink-0 border-l border-border xl:w-[24rem]">
               <WorldOverview
                 countries={metricView.countries}
@@ -340,6 +343,19 @@ export default function App() {
                 onChange={(value) => setUrlState({ economicWeight: value }, { replace: true })}
               />
             </div>
+            <WorldOverview
+              compact
+              countries={metricView.countries}
+              thresholds={metricView.thresholds}
+              metric={mapMetric}
+              bandFilter={urlState.band}
+              onSelectCountry={selectCountry}
+              onSelectBand={(band) => setUrlState({ band }, { replace: true })}
+              onOpenMethod={() => {
+                setRankingOpen(false);
+                openView('method');
+              }}
+            />
             <div className="min-h-0 flex-1 overflow-hidden">
               <ErrorBoundary>{ranking}</ErrorBoundary>
             </div>

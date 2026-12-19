@@ -72,6 +72,14 @@ the comparison view adds a radar profile and grouped goods-trade bars. The
 report keeps a print-safe vector trajectory in Section 04. Every chart follows
 the same dark theme palette defined in `src/lib/chartTheme.js`.
 
+Charts are also built for keyboard and screen-reader use. Each Recharts surface
+is focusable and operable with the left/right arrow keys through its
+accessibility layer, carries a localized summary of what it plots, announces
+changing tooltips through a live region, and includes a collapsible data table
+of the plotted values (used as the keyboard selection path for the scatter).
+While a dialog is open, the background country panel is unmounted so hidden
+charts never resize to 0×0 and printing the report produces no chart warnings.
+
 Every country now also opens with a **three-line trajectory chart** (composite,
 economic, governance) reconstructed from the raw indicator history and the
 published reference distributions, a **score-position strip** across the current
@@ -84,8 +92,9 @@ The map itself switches between composite, economic and governance layers
 empty map state opens a **World overview** panel: scored/median/top-fifth stats,
 clickable risk distribution, regional averages and the five fastest rising or
 improving countries. A language switch (EN/TR) lives in the header, mobile
-ranking drawer and methodology footer, and the mobile ranking drawer has an
-explicit close control.
+ranking drawer and methodology footer; the mobile ranking drawer opens with a
+compact world overview (scored / median / top-fifth stats and tappable risk
+distribution bands) above the ranking and has an explicit close control.
 
 ## Does any of it hold up?
 
