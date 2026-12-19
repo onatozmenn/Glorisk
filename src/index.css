@@ -131,3 +131,37 @@ input[type="range"]::-moz-range-thumb {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* --- Print: only the report paper goes to the PDF ----------------------- */
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  /* visibility (not display) so the report keeps its layout and can be
+     lifted to the top of the page; hidden ancestors can have visible
+     descendants. */
+  body * {
+    visibility: hidden;
+  }
+
+  #report-paper,
+  #report-paper * {
+    visibility: visible;
+  }
+
+  #report-paper {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
