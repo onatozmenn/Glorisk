@@ -105,6 +105,10 @@ Esri's label-free **World Hillshade (Dark)** so no English country or water
 labels remain. A small hydrographic layer fills the gap with Turkish water
 names (Karadeniz, Akdeniz, Ege Denizi, Marmara Denizi, Hazar Denizi, Kızıldeniz
 and the major seas/oceans), placed only in space left free by country labels.
+On narrow maps (under 480 px wide) the order is reversed for the core Turkish
+seas: Karadeniz, Akdeniz and a compact “Ege” label are reserved first (with the
+selected country protected), then country labels fill the remaining space, so
+the 390 px world view keeps all three seas visible without overlaps.
 The selected country always shows, larger polygons win at low zoom, microstate
 labels wait until zoom 5, labels whose box would clip the map edge are skipped,
 and label density grows as the map zooms in (53 labels in the full world
