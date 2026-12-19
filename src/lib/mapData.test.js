@@ -108,6 +108,10 @@ describe('mapData', () => {
     expect(isMarkerTabbable(behindSheet, bounds, 2, { bottomInset: 200, selected: true, focused: true })).toBe(true);
     // Focus alone does not exempt an unselected offscreen marker.
     expect(isMarkerTabbable(outside, bounds, 2, { selected: false, focused: true })).toBe(false);
+    // While the map moves, only the focused selected marker stays tabbable.
+    expect(isMarkerTabbable(inside, bounds, 2, { moving: true })).toBe(false);
+    expect(isMarkerTabbable(inside, bounds, 2, { moving: true, selected: true, focused: true })).toBe(true);
+    expect(isMarkerTabbable(outside, bounds, 2, { moving: true, selected: true, focused: false })).toBe(false);
   });
 
   it('spreads colliding markers apart at world zoom and keeps true anchors', () => {

@@ -101,10 +101,15 @@ sit in the tab order, plus a selected marker only while it holds keyboard
 focus during the fly-to transition; offscreen markers (including an unfocused
 selected marker panned out of view) get `tabindex="-1"` and
 `aria-hidden="true"` and rejoin the order once panned or zoomed back in.
-Marker focus/tooltip wiring, activation keys and tab-order attributes are
-covered by unit tests (`src/lib/markerA11y.test.js`). Hovering a country shows
-its name, score, rank and band; two compact controls at the top right center
-the selected country and reset the view to the world. On mobile the focus
+While the map is animating or being dragged only the focused selected marker
+stays tabbable, and a container `ResizeObserver` calls Leaflet's
+`invalidateSize()` immediately (plus a pre-fly layout refresh) so markers next
+to a newly opened desktop detail panel leave the tab order at once instead of
+waiting for `moveend`. The viewport/resize wiring and marker focus/tooltip/
+activation-key attributes are covered by unit tests
+(`src/lib/mapViewport.test.js`, `src/lib/markerA11y.test.js`). Hovering a
+country shows its name, score, rank and band; two compact controls at the top
+right center the selected country and reset the view to the world. On mobile the focus
 flight uses asymmetric bottom padding equal to the measured 68dvh detail sheet
 (ResizeObserver on the rendered panel, re-applied on rotation), so the selected
 polygon or microstate is centred in the visible strip above the panel instead
