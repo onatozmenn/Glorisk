@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Calculator, Info, Languages, Layers, Lightbulb, List, Loader2, Search, TriangleAlert, X } from 'lucide-react';
 
 import ErrorBoundary from './components/ErrorBoundary.jsx';
@@ -81,13 +81,8 @@ export default function App() {
   const [basemap, setBasemap] = useState('dark');
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const isWide = useMediaQuery('(min-width: 1280px)');
-  const [viewportHeight, setViewportHeight] = useState(() => (typeof window === 'undefined' ? 0 : window.innerHeight));
-
-  useEffect(() => {
-    const onResize = () => setViewportHeight(window.innerHeight);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+  const sheetRef = useRef(null);
+  const [sheetHeight, setSheetHeight] = useState(0);
 
   const methodologyOpen = urlState.view === 'method';
   const sourcesOpen = urlState.view === 'sources';
@@ -121,11 +116,27 @@ export default function App() {
     () => compareIds.map((id) => byId.get(id)).filter(Boolean),
     [compareIds, byId],
   );
-  // The mobile detail sheet is fixed at 68dvh from the bottom; tell the map how
-  // much of its viewport is covered so a selected country is centred in the
-  // visible strip above the sheet instead of behind it.
+  // Measure the rendered mobile detail sheet (68dvh, rounded corner, border)
+  // with a ResizeObserver so the map inset follows the real pixel height on
+  // rotation and browser-chrome changes instead of an estimate.
   const mobileSheetOpen = !isDesktop && Boolean(selected) && !modalOpen;
-  const mobileBottomInset = mobileSheetOpen ? Math.round(viewportHeight * 0.68) : 0;
+  useLayoutEffect(() => {
+    const node = sheetRef.current;
+    if (!node) return undefined;
+    const apply = () => {
+      const next = Math.round(node.getBoundingClientRect().height);
+      setSheetHeight((current) => (current === next ? current : next));
+    };
+    // observe() delivers the initial size too, before the map's focus effect
+    // is allowed to fly (it waits for a positive inset while the sheet is open).
+    const observer = new ResizeObserver(apply);
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      setSheetHeight(0);
+    };
+  }, [mobileSheetOpen]);
+  const mobileBottomInset = mobileSheetOpen ? sheetHeight : 0;
 
   const selectCountry = useCallback(
     (id) => {
@@ -273,6 +284,7 @@ export default function App() {
             bandFilter={urlState.band}
             basemap={basemap}
             bottomInset={mobileBottomInset}
+            bottomSheetOpen={mobileSheetOpen}
             onSelect={selectCountry}
           />
           <div className="pointer-events-none absolute bottom-4 left-3 right-12 z-[900] sm:left-4 sm:right-14">
@@ -343,7 +355,7 @@ export default function App() {
       </div>
 
       {!isDesktop && detail && (
-        <div className="fixed inset-x-0 bottom-0 z-[2000] h-[68dvh] overflow-hidden rounded-t-xl border-t border-border bg-background shadow-2xl">
+        <div ref={sheetRef} className="fixed inset-x-0 bottom-0 z-[2000] h-[68dvh] overflow-hidden rounded-t-xl border-t border-border bg-background shadow-2xl">
           {detail}
         </div>
       )}

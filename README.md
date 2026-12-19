@@ -94,7 +94,8 @@ settle onto their exact positions as the map zooms in, so every microstate stays
 individually hoverable and clickable on the world view. Hovering a country shows
 its name, score, rank and band; two compact controls at the top right center the
 selected country and reset the view to the world. On mobile the focus flight
-uses asymmetric bottom padding equal to the 68dvh detail sheet, so the selected
+uses asymmetric bottom padding equal to the measured 68dvh detail sheet
+(ResizeObserver on the rendered panel, re-applied on rotation), so the selected
 polygon or microstate is centred in the visible strip above the panel instead
 of behind it; the country and hydro label layout is clamped to the same visible
 strip, so nothing is rendered behind the sheet and hidden boxes never consume
