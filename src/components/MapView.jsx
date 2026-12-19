@@ -21,6 +21,11 @@ import {
   layoutHydroLabels,
   visibleLabelBounds,
 } from '../lib/mapLabels.js';
+import {
+  microstateClassName,
+  nextFocusedMarkerId,
+  syncMicrostateMarker,
+} from '../lib/markerA11y.js';
 
 const BASEMAPS = {
   dark: {
@@ -259,41 +264,16 @@ function MicrostateMarker({
 
   useEffect(() => {
     const layer = markerRef.current;
-    const element = layer?.getElement?.();
-    if (!element) return undefined;
-    if (!tabbable && document.activeElement === element) element.blur();
-    element.setAttribute('tabindex', tabbable ? '0' : '-1');
-    if (tabbable) element.removeAttribute('aria-hidden');
-    else element.setAttribute('aria-hidden', 'true');
-    element.setAttribute('role', 'button');
-    element.setAttribute('aria-label', ariaLabel);
-    if (selected) element.setAttribute('aria-current', 'true');
-    else element.removeAttribute('aria-current');
-    const handleFocus = () => {
-      onHover(id);
-      onFocusChange(id, true);
-      layer.openTooltip?.();
-    };
-    const handleBlur = () => {
-      onLeave(id);
-      onFocusChange(id, false);
-      layer.closeTooltip?.();
-    };
-    const handleKeyDown = (event) => {
-      if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
-        event.preventDefault();
-        event.stopPropagation();
-        onSelect(id);
-      }
-    };
-    element.addEventListener('focus', handleFocus);
-    element.addEventListener('blur', handleBlur);
-    element.addEventListener('keydown', handleKeyDown);
-    return () => {
-      element.removeEventListener('focus', handleFocus);
-      element.removeEventListener('blur', handleBlur);
-      element.removeEventListener('keydown', handleKeyDown);
-    };
+    return syncMicrostateMarker(layer?.getElement?.(), layer, {
+      id,
+      ariaLabel,
+      selected,
+      tabbable,
+      onSelect,
+      onHover,
+      onLeave,
+      onFocusChange,
+    });
   }, [id, ariaLabel, selected, tabbable, onSelect, onHover, onLeave, onFocusChange]);
 
   return (
@@ -301,7 +281,7 @@ function MicrostateMarker({
       ref={markerRef}
       center={center}
       radius={radius}
-      className={`microstate-marker microstate-${id}`}
+      className={microstateClassName(id)}
       pathOptions={pathOptions}
       pane="microstates"
       renderer={renderer}
@@ -344,7 +324,7 @@ function MicrostateMarkers({ markers, byId, selectedId, bandFilter, bottomInset 
     [],
   );
   const handleFocusChange = useCallback((id, focused) => {
-    setFocusedId((current) => (focused ? id : current === id ? null : current));
+    setFocusedId((current) => nextFocusedMarkerId(current, id, focused));
   }, []);
 
   useEffect(() => {

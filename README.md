@@ -101,10 +101,11 @@ sit in the tab order, plus a selected marker only while it holds keyboard
 focus during the fly-to transition; offscreen markers (including an unfocused
 selected marker panned out of view) get `tabindex="-1"` and
 `aria-hidden="true"` and rejoin the order once panned or zoomed back in.
-Hovering a country shows its name, score, rank and band; two compact controls
-at the top right center the selected country and reset the view to the world.
-On mobile the focus flight uses asymmetric bottom padding equal to the measured
-68dvh detail sheet
+Marker focus/tooltip wiring, activation keys and tab-order attributes are
+covered by unit tests (`src/lib/markerA11y.test.js`). Hovering a country shows
+its name, score, rank and band; two compact controls at the top right center
+the selected country and reset the view to the world. On mobile the focus
+flight uses asymmetric bottom padding equal to the measured 68dvh detail sheet
 (ResizeObserver on the rendered panel, re-applied on rotation), so the selected
 polygon or microstate is centred in the visible strip above the panel instead
 of behind it; the country and hydro label layout is clamped to the same visible
