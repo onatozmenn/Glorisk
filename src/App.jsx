@@ -13,6 +13,7 @@ import RankingPanel from './components/RankingPanel.jsx';
 import SearchPalette from './components/SearchPalette.jsx';
 import SimulatorModal from './components/SimulatorModal.jsx';
 import WeightControl from './components/WeightControl.jsx';
+import { Button } from './components/ui/button.jsx';
 import { useRiskData } from './lib/useRiskData.js';
 import { useUrlState } from './lib/useUrlState.js';
 import { useMediaQuery } from './lib/useMediaQuery.js';
@@ -22,7 +23,7 @@ import { useI18n } from './i18n.jsx';
 function LoadingScreen() {
   const { copy } = useI18n();
   return (
-    <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-neutral-950 text-neutral-400">
+    <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
       <Loader2 className="animate-spin text-sky-400" size={28} />
       <p className="text-sm">{copy.app.loading}</p>
     </div>
@@ -32,17 +33,13 @@ function LoadingScreen() {
 function ErrorScreen({ error }) {
   const { copy } = useI18n();
   return (
-    <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-neutral-950 p-6 text-center">
+    <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-background p-6 text-center">
       <TriangleAlert className="text-rose-400" size={28} />
-      <p className="text-sm text-neutral-200">{copy.app.loadError}</p>
-      <p className="max-w-md font-mono text-xs text-neutral-500">{error?.message}</p>
-      <button
-        type="button"
-        onClick={() => window.location.reload()}
-        className="mt-2 rounded-lg border border-white/15 px-4 py-2 text-sm text-neutral-200 transition hover:bg-white/10"
-      >
+      <p className="text-sm text-foreground">{copy.app.loadError}</p>
+      <p className="max-w-md font-mono text-xs text-muted-foreground">{error?.message}</p>
+      <Button variant="outline" className="mt-2" onClick={() => window.location.reload()}>
         {copy.app.reload}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -125,15 +122,15 @@ export default function App() {
   );
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-neutral-950 text-neutral-100">
-      <header className="z-[1500] flex h-14 shrink-0 items-center gap-3 border-b border-white/10 bg-neutral-950/90 px-3 backdrop-blur-md sm:px-4">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+      <header className="z-[1500] flex h-12 shrink-0 items-center gap-3 border-b border-border bg-background/90 px-3 backdrop-blur-md sm:px-4">
         <div className="flex items-center gap-2.5">
-          <Logo size={30} />
-          <span className="text-lg font-semibold tracking-tight text-white">Glorisk</span>
-          <span className="hidden text-[11px] text-neutral-500 md:block">{copy.app.tagline}</span>
+          <Logo size={26} />
+          <span className="text-base font-semibold tracking-tight text-foreground">Glorisk</span>
+          <span className="hidden text-[11px] text-muted-foreground md:block">{copy.app.tagline}</span>
         </div>
 
-        <div className="ml-auto flex items-center gap-1 sm:gap-3">
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <div className="hidden sm:block">
             <WeightControl
               value={urlState.economicWeight}
@@ -141,59 +138,36 @@ export default function App() {
             />
           </div>
 
-          <button
-            type="button"
-            onClick={() => openView('findings')}
-            className="rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-neutral-300 transition hover:border-white/25 hover:bg-white/5 hover:text-white"
-          >
+          <Button variant="outline" size="sm" onClick={() => openView('findings')}>
             {copy.app.findings}
-          </button>
-          <button
-            type="button"
-            onClick={() => openView('simulator')}
-            className="rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-neutral-300 transition hover:border-white/25 hover:bg-white/5 hover:text-white"
-          >
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => openView('simulator')}>
             {copy.simulator.short}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            aria-label={copy.app.searchCountries}
-            className="rounded-lg p-2 text-neutral-400 transition hover:bg-white/10 hover:text-white"
-          >
-            <Search size={18} />
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => setSearchOpen(true)} aria-label={copy.app.searchCountries}>
+            <Search />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={() => setBasemap((current) => (current === 'dark' ? 'satellite' : 'dark'))}
             aria-label={copy.app.switchBasemap(basemap === 'dark' ? copy.app.satellite : copy.app.dark)}
             title={copy.app.basemap(basemap === 'dark' ? copy.app.dark : copy.app.satellite)}
-            className="rounded-lg p-2 text-neutral-400 transition hover:bg-white/10 hover:text-white"
           >
-            <Layers size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setRankingOpen(true)}
-            aria-label={copy.app.openRanking}
-            className="rounded-lg p-2 text-neutral-400 transition hover:bg-white/10 hover:text-white lg:hidden"
-          >
-            <List size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={() => openView('method')}
-            aria-label={copy.app.methodology}
-            className="rounded-lg p-2 text-neutral-400 transition hover:bg-white/10 hover:text-white"
-          >
-            <Info size={18} />
-          </button>
+            <Layers />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => setRankingOpen(true)} aria-label={copy.app.openRanking} className="lg:hidden">
+            <List />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => openView('method')} aria-label={copy.app.methodology}>
+            <Info />
+          </Button>
         </div>
       </header>
 
       <div className="relative flex min-h-0 flex-1">
         {isDesktop && (
-          <aside className="w-80 shrink-0 border-r border-white/10 bg-neutral-950">
+          <aside className="w-80 shrink-0 border-r border-border bg-background">
             <ErrorBoundary>{ranking}</ErrorBoundary>
           </aside>
         )}
@@ -218,11 +192,11 @@ export default function App() {
           </div>
         </main>
 
-        {isDesktop && detail && <div className="w-[26rem] shrink-0 border-l border-white/10">{detail}</div>}
+        {isDesktop && detail && <div className="w-[26rem] shrink-0 border-l border-border">{detail}</div>}
       </div>
 
       {!isDesktop && detail && (
-        <div className="fixed inset-x-0 bottom-0 z-[2000] h-[68dvh] overflow-hidden rounded-t-2xl border-t border-white/15 shadow-2xl">
+        <div className="fixed inset-x-0 bottom-0 z-[2000] h-[68dvh] overflow-hidden rounded-t-2xl border-t border-border shadow-2xl">
           {detail}
         </div>
       )}
