@@ -12,7 +12,13 @@ import {
   mapTooltipText,
   missingPolygonMarkers,
 } from '../lib/mapData.js';
-import { HYDRO_LABELS, labelAnchorsFromGeometry, layoutCountryLabels, layoutHydroLabels } from '../lib/mapLabels.js';
+import {
+  HYDRO_LABELS,
+  countryLabelBox,
+  labelAnchorsFromGeometry,
+  layoutCountryLabels,
+  layoutHydroLabels,
+} from '../lib/mapLabels.js';
 
 const BASEMAPS = {
   dark: {
@@ -148,14 +154,34 @@ function CountryLabels({ byId, anchors, selectedId }) {
     return list;
   }, [byId, anchors, countryName]);
 
-  const placed = useMemo(
-    () => layoutCountryLabels(entries, view.zoom, { selectedId, bounds: view.bounds }),
-    [entries, view, selectedId],
-  );
-  const waters = useMemo(
-    () => layoutHydroLabels(HYDRO_LABELS, view.zoom, { bounds: view.bounds, occupied: placed }),
-    [view, placed],
-  );
+  const compactView = view.bounds.maxX - view.bounds.minX < 480;
+  const { placed, waters } = useMemo(() => {
+    if (!compactView) {
+      const countryPlaced = layoutCountryLabels(entries, view.zoom, { selectedId, bounds: view.bounds });
+      const waterPlaced = layoutHydroLabels(HYDRO_LABELS, view.zoom, { bounds: view.bounds, occupied: countryPlaced });
+      return { placed: countryPlaced, waters: waterPlaced };
+    }
+    // Narrow maps (phones): reserve the core Turkish seas first, protecting
+    // the selected country label, then let country labels fill the gaps.
+    const selectedEntry = selectedId ? entries.find((entry) => entry.id === selectedId) : null;
+    const selectedBox = selectedEntry ? countryLabelBox(selectedEntry, view.zoom) : null;
+    const core = layoutHydroLabels(
+      HYDRO_LABELS.filter((entry) => entry.compactCore),
+      view.zoom,
+      { bounds: view.bounds, occupied: selectedBox ? [selectedBox] : [], compact: true },
+    );
+    const countryPlaced = layoutCountryLabels(entries, view.zoom, {
+      selectedId,
+      bounds: view.bounds,
+      occupied: core,
+    });
+    const extra = layoutHydroLabels(
+      HYDRO_LABELS.filter((entry) => !entry.compactCore),
+      view.zoom,
+      { bounds: view.bounds, occupied: [...countryPlaced, ...core], compact: true },
+    );
+    return { placed: countryPlaced, waters: [...core, ...extra] };
+  }, [entries, view, selectedId, compactView]);
 
   return (
     <>

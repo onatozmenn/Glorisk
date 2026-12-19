@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   HYDRO_LABELS,
+  countryLabelBox,
   labelAnchorsFromGeometry,
   layoutCountryLabels,
   layoutHydroLabels,
@@ -156,6 +157,49 @@ describe('mapLabels', () => {
     // Marmara is reserved for closer zoom levels.
     expect(layoutHydroLabels(HYDRO_LABELS, 3).map((entry) => entry.id)).not.toContain('sea-of-marmara');
     expect(layoutHydroLabels(HYDRO_LABELS, 4).map((entry) => entry.id)).toContain('sea-of-marmara');
+  });
+
+  it('reserves compact Turkish seas on narrow world views before lower-priority countries', () => {
+    // 390×796 mobile map centred on [25, 10] at zoom 2.
+    const center = projectToPixel(25, 10, 2);
+    const bounds = { minX: center.x - 195, minY: center.y - 398, maxX: center.x + 195, maxY: center.y + 398 };
+    const core = HYDRO_LABELS.filter((entry) => entry.compactCore);
+    const compactCore = layoutHydroLabels(core, 2, { bounds, compact: true });
+    expect(compactCore.map((entry) => entry.label)).toEqual(['Karadeniz', 'Akdeniz', 'Ege']);
+    for (let i = 0; i < compactCore.length; i += 1) {
+      expect(compactCore[i].right).toBeLessThanOrEqual(bounds.maxX - 2);
+      expect(compactCore[i].left).toBeGreaterThanOrEqual(bounds.minX + 2);
+      for (let j = i + 1; j < compactCore.length; j += 1) {
+        expect(overlaps(compactCore[i], compactCore[j]), `${compactCore[i].label}/${compactCore[j].label}`).toBe(false);
+      }
+    }
+    // Non-compact world view keeps Ege Denizi back until zoom 3 and uses the full name there.
+    expect(layoutHydroLabels(core, 2, { bounds }).map((entry) => entry.id)).not.toContain('aegean');
+    expect(layoutHydroLabels(core, 3, { compact: true }).find((entry) => entry.id === 'aegean')?.label).toBe('Ege Denizi');
+
+    // A selected country is protected: its box is passed as occupied to the
+    // hydro pass, and the country layout keeps it while avoiding reserved seas.
+    const countries = [
+      { id: 'TUR', label: 'Türkiye', latitude: 39, longitude: 35, area: 50 },
+      { id: 'RUS', label: 'Rusya', latitude: 60, longitude: 95, area: 100 },
+      { id: 'DZA', label: 'Cezayir', latitude: 28, longitude: 2, area: 80 },
+    ];
+    const selectedBox = countryLabelBox(countries[0], 2);
+    const protectedCore = layoutHydroLabels(core, 2, { bounds, compact: true, occupied: [selectedBox] });
+    for (const water of protectedCore) expect(overlaps(water, selectedBox)).toBe(false);
+    const placedCountries = layoutCountryLabels(countries, 2, {
+      bounds,
+      occupied: protectedCore,
+      selectedId: 'TUR',
+    });
+    expect(placedCountries[0]).toMatchObject({ id: 'TUR', selected: true });
+    for (const country of placedCountries) {
+      for (const water of protectedCore) expect(overlaps(country, water)).toBe(false);
+    }
+    const unselected = layoutCountryLabels(countries, 2, { bounds, occupied: compactCore });
+    for (const country of unselected) {
+      for (const water of compactCore) expect(overlaps(country, water)).toBe(false);
+    }
   });
 
   it('falls back cleanly when anchors are missing or malformed', () => {
