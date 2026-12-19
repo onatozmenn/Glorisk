@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { Suspense, lazy, useMemo } from 'react';
 import { X } from 'lucide-react';
 
 import Sparkline from './Sparkline.jsx';
@@ -14,6 +14,8 @@ import { useI18n } from '../i18n.jsx';
 const OUTLOOK_FLOW_KEYS = ['growth', 'inflation', 'unemployment', 'debt', 'fiscalBalance', 'currentAccount'];
 const OUTLOOK_LEVEL_KEYS = ['gdp', 'gdpPerCapitaPpp', 'population'];
 const OUTLOOK_KEYS = [...OUTLOOK_FLOW_KEYS, ...OUTLOOK_LEVEL_KEYS];
+const CompareRiskRadar = lazy(() => import('./CompareCharts.jsx').then((module) => ({ default: module.CompareRiskRadar })));
+const CompareTradeBars = lazy(() => import('./CompareCharts.jsx').then((module) => ({ default: module.CompareTradeBars })));
 
 function signedUsd(value, locale) {
   if (value === null || value === undefined) return '—';
@@ -88,6 +90,14 @@ function CompareDialog({ countries, allCountries, generatedAt, onClose, onRemove
         ) : (
           <div className="min-h-0 flex-1 overflow-auto px-5 py-4">
             <p className="mb-2 text-[10px] text-muted-foreground sm:hidden">{copy.compare.horizontalHint}</p>
+            <div className="mb-4 grid gap-3 lg:grid-cols-2">
+              <Suspense fallback={<div className="h-[300px] rounded-lg border border-border" aria-hidden="true" />}>
+                <CompareRiskRadar countries={countries} />
+              </Suspense>
+              <Suspense fallback={<div className="h-[300px] rounded-lg border border-border" aria-hidden="true" />}>
+                <CompareTradeBars countries={countries} trades={trades} loading={tradesStatus === 'loading'} />
+              </Suspense>
+            </div>
             <table className="w-full min-w-[620px] border-separate border-spacing-0 text-left text-[12px]">
               <thead>
                 <tr>

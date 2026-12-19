@@ -1,40 +1,48 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
+import { TooltipRow, TooltipShell, TooltipTitle } from './ChartTooltip.jsx';
+import { CHART } from '../lib/chartTheme.js';
 import { buildTrendSeries } from '../lib/trend.js';
 import { useI18n } from '../i18n.jsx';
 
-const WIDTH = 320;
-const HEIGHT = 132;
-const PAD = { left: 24, right: 8, top: 8, bottom: 20 };
 const SERIES = [
-  { key: 'composite', color: '#fafafa', width: 2.25, labelKey: 'composite', emphasis: true },
-  { key: 'economic', color: '#38bdf8', width: 1.25, labelKey: 'economic' },
-  { key: 'governance', color: '#a78bfa', width: 1.25, labelKey: 'governance' },
+  { key: 'composite', color: CHART.colors.composite, width: 2.1, labelKey: 'composite' },
+  { key: 'economic', color: CHART.colors.economic, width: 1.35, labelKey: 'economic' },
+  { key: 'governance', color: CHART.colors.governance, width: 1.35, labelKey: 'governance' },
 ];
 
-function linePath(points, x, y) {
-  let path = '';
-  let moving = true;
-  for (const point of points) {
-    if (point.value === null || !Number.isFinite(point.value)) {
-      moving = true;
-      continue;
-    }
-    path += `${moving ? 'M' : 'L'}${x(point.year).toFixed(1)},${y(point.value).toFixed(1)}`;
-    moving = false;
-  }
-  return path;
+function TrendTooltip({ active, payload, label }) {
+  const { copy, locale } = useI18n();
+  if (!active || !payload?.length) return null;
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const byKey = new Map(payload.map((entry) => [entry.dataKey, entry.value]));
+  return (
+    <TooltipShell>
+      <TooltipTitle>{label}</TooltipTitle>
+      {SERIES.map((item) => {
+        const value = byKey.get(item.key);
+        if (value === null || value === undefined) return null;
+        return (
+          <TooltipRow
+            key={item.key}
+            color={item.color}
+            label={copy.country[item.labelKey]}
+            value={number.format(value)}
+          />
+        );
+      })}
+    </TooltipShell>
+  );
 }
 
 /**
- * Composite, economic and governance trajectories reconstructed from the raw
- * indicator history and the published reference distributions. Hovering reads
- * out any year; the three lines use the pillar colours sparingly on a neutral
- * canvas.
+ * Composite, economic and governance trajectories reconstructed from raw
+ * indicator history and the published reference distributions. Recharts drives
+ * the interactive line chart: crosshair, shared tooltip and responsive sizing.
  */
 export default function TrendChart({ history, references, weights, fromYear, toYear }) {
   const { copy, locale } = useI18n();
-  const [hover, setHover] = useState(null);
   const raw = useMemo(
     () => buildTrendSeries({ history, references, weights, fromYear, toYear }),
     [history, references, weights, fromYear, toYear],
@@ -47,30 +55,12 @@ export default function TrendChart({ history, references, weights, fromYear, toY
     return first === -1 || last < first ? [] : raw.slice(first, last + 1);
   }, [raw]);
 
-  const years = series.map((point) => point.year);
-  if (years.length === 0) return null;
-
-  const minYear = Math.min(...years);
-  const maxYear = Math.max(...years);
-  const span = Math.max(1, maxYear - minYear);
-  const x = (year) => PAD.left + ((year - minYear) / span) * (WIDTH - PAD.left - PAD.right);
-  const y = (value) => PAD.top + (1 - Math.max(0, Math.min(100, value)) / 100) * (HEIGHT - PAD.top - PAD.bottom);
-  const active = hover === null ? series[series.length - 1] : series[Math.min(hover, series.length - 1)];
-  const activeYear = active?.year;
-  const gridTicks = [0, 50, 100];
-  const xTicks = [...new Set([minYear, Math.round((minYear + maxYear) / 2), maxYear])];
+  if (series.length === 0) return null;
+  const minYear = series[0].year;
+  const maxYear = series[series.length - 1].year;
+  const latest = series[series.length - 1];
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-
-  const onPointerMove = (event) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    const ratio = (event.clientX - rect.left) / rect.width;
-    const yearAtX = minYear + ratio * span;
-    const nearest = series.reduce((best, point, index) =>
-      Math.abs(point.year - yearAtX) < Math.abs(series[best].year - yearAtX) ? index : best, 0);
-    setHover(nearest);
-  };
-
-  const valueText = (value) => (value === null ? '—' : number.format(value));
+  const fmt = (value) => (value === null ? '—' : number.format(value));
 
   return (
     <div className="mt-3 max-w-[420px]">
@@ -84,67 +74,55 @@ export default function TrendChart({ history, references, weights, fromYear, toY
           ))}
         </div>
         <span className="font-mono text-[10px] text-foreground/80">
-          {activeYear} · {valueText(active.composite)} / {valueText(active.economic)} / {valueText(active.governance)}
+          {latest.year} · {fmt(latest.composite)} / {fmt(latest.economic)} / {fmt(latest.governance)}
         </span>
       </div>
 
-      <svg
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className="h-auto w-full touch-pan-y select-none overflow-visible"
+      <div
+        className="h-[168px] w-full"
         role="img"
         aria-label={copy.country.trajectoryAria(minYear, maxYear)}
-        onPointerMove={onPointerMove}
-        onPointerLeave={() => setHover(null)}
       >
-        {gridTicks.map((tick) => (
-          <g key={tick}>
-            <line x1={PAD.left} x2={WIDTH - PAD.right} y1={y(tick)} y2={y(tick)} className="stroke-border" />
-            <text x={PAD.left - 5} y={y(tick) + 3} textAnchor="end" className="fill-muted-foreground text-[8px]">
-              {tick}
-            </text>
-          </g>
-        ))}
-        {xTicks.map((tick) => (
-          <text key={tick} x={x(tick)} y={HEIGHT - 5} textAnchor="middle" className="fill-muted-foreground text-[8px]">
-            {tick}
-          </text>
-        ))}
-
-        {active && (
-          <line
-            x1={x(active.year)}
-            x2={x(active.year)}
-            y1={PAD.top}
-            y2={HEIGHT - PAD.bottom}
-            className="stroke-foreground/20"
-          />
-        )}
-
-        {SERIES.map((item) => (
-          <path
-            key={item.key}
-            d={linePath(series.map((point) => ({ year: point.year, value: point[item.key] })), x, y)}
-            fill="none"
-            stroke={item.color}
-            strokeWidth={item.width}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ))}
-
-        {SERIES.map((item) => {
-          if (!active || active[item.key] === null) return null;
-          return (
-            <circle
-              key={item.key}
-              cx={x(active.year)}
-              cy={y(active[item.key])}
-              r={item.emphasis ? 2.8 : 2}
-              fill={item.color}
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={series} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <CartesianGrid stroke={CHART.grid} vertical={false} />
+            <XAxis
+              dataKey="year"
+              tickLine={false}
+              axisLine={false}
+              tick={{ fill: CHART.axis, fontSize: 10 }}
+              minTickGap={18}
+              tickMargin={6}
             />
-          );
-        })}
-      </svg>
+            <YAxis
+              domain={[0, 100]}
+              ticks={[0, 50, 100]}
+              tickLine={false}
+              axisLine={false}
+              tick={{ fill: CHART.axis, fontSize: 9 }}
+              width={30}
+            />
+            <Tooltip
+              content={<TrendTooltip />}
+              cursor={CHART.cursor}
+              wrapperStyle={{ outline: 'none' }}
+            />
+            {SERIES.map((item) => (
+              <Line
+                key={item.key}
+                type="monotone"
+                dataKey={item.key}
+                stroke={item.color}
+                strokeWidth={item.width}
+                dot={series.length < 3 ? { r: 2.8, strokeWidth: 0, fill: item.color } : false}
+                activeDot={{ r: 3, strokeWidth: 0 }}
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+            ))}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }

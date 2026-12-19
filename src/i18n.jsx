@@ -148,6 +148,16 @@ const COPY = {
       needTwo: 'Add at least two countries to compare.',
       loading: 'Loading context data…',
       sections: { pillars: 'Risk profile', indicators: 'Risk indicators', outlook: 'IMF WEO outlook', trade: 'Goods trade (UN Comtrade)' },
+      charts: {
+        radar: 'Indicator risk profile',
+        radarNote: 'Common indicators with values for every compared country (0-100 risk score; outer means riskier).',
+        trade: 'Goods trade (current USD)',
+        short: {
+          inflation: 'Inflation', growth: 'GDP growth', unemployment: 'Unemployment', debt: 'Gov. debt',
+          currentAccount: 'Current acct', reserves: 'Reserves', stability: 'Stability', ruleOfLaw: 'Rule of law',
+          corruption: 'Corruption', effectiveness: 'Gov. effect.', voice: 'Voice', regulation: 'Regulation',
+        },
+      },
       rows: {
         composite: 'Composite risk',
         rank: 'Risk rank',
@@ -322,6 +332,7 @@ const COPY = {
       execFinance: (duty, profit, revenue, margin) => `At a ${duty}% duty the modelled operation returns ${profit} pre-tax on ${revenue} revenue, a ${margin} margin.`,
       execNote: 'The duty is an input to the model, not a customs determination. Data not yet in the dataset is flagged in the sections below.',
       regionLine: (region, income) => `Target region: ${region} · Income group: ${income}`,
+      trajectory: (from, to) => `Composite risk trajectory · ${from}–${to}`,
       sectorSource: 'Indicators: World Bank Open Data (WDI) and Worldwide Governance Indicators (WGI); every value carries its latest year.',
       dataGap: (source) => `Not sourced yet. Planned source: ${source}.`,
       outlookTitle: 'IMF WEO outlook',
@@ -487,6 +498,16 @@ const COPY = {
       needTwo: 'Karşılaştırmak için en az iki ülke ekleyin.',
       loading: 'Bağlam verileri yükleniyor…',
       sections: { pillars: 'Risk profili', indicators: 'Risk göstergeleri', outlook: 'IMF WEO görünümü', trade: 'Mal ticareti (UN Comtrade)' },
+      charts: {
+        radar: 'Gösterge risk profili',
+        radarNote: 'Karşılaştırılan tüm ülkelerde değeri olan ortak göstergeler (0-100 risk puanı; dış çember daha riskli).',
+        trade: 'Mal ticareti (cari USD)',
+        short: {
+          inflation: 'Enflasyon', growth: 'GSYH büyümesi', unemployment: 'İşsizlik', debt: 'Kamu borcu',
+          currentAccount: 'Cari denge', reserves: 'Rezervler', stability: 'İstikrar', ruleOfLaw: 'Hukuk üst.',
+          corruption: 'Yolsuzluk', effectiveness: 'Yön. etk.', voice: 'Katılım', regulation: 'Düzenleme',
+        },
+      },
       rows: {
         composite: 'Bileşik risk',
         rank: 'Risk sırası',
@@ -661,6 +682,7 @@ const COPY = {
       execFinance: (duty, profit, revenue, margin) => `%${duty} gümrükte modellenen operasyon, ${revenue} ciro üzerinden vergi öncesi ${profit} getiriyor; marj ${margin}.`,
       execNote: 'Gümrük oranı modele bir girdidir; gümrük kararı değildir. Veri kümesinde henüz olmayan veriler aşağıdaki bölümlerde belirtilir.',
       regionLine: (region, income) => `Hedef bölge: ${region} · Gelir grubu: ${income}`,
+      trajectory: (from, to) => `Bileşik risk eğilimi · ${from}–${to}`,
       sectorSource: 'Göstergeler: Dünya Bankası Açık Verileri (WDI) ve Dünya Yönetişim Göstergeleri (WGI); her değer en güncel yılını taşır.',
       dataGap: (source) => `Henüz kaynaklanmadı. Planlanan kaynak: ${source}.`,
       outlookTitle: 'IMF WEO görünümü',

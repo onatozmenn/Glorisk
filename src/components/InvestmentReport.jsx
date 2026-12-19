@@ -14,6 +14,7 @@ import { formatDate, formatDecimal, formatPercentPoints, formatValue } from '../
 import { isEuMemberId } from '../lib/tariffRegimes.js';
 import { useI18n } from '../i18n.jsx';
 import HsCodePicker from './HsCodePicker.jsx';
+import ReportTrajectory from './ReportTrajectory.jsx';
 import { ReportContextSources, ReportOutlookTrade } from './ReportContext.jsx';
 import { Button } from './ui/button.jsx';
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from './ui/dialog.jsx';
@@ -327,6 +328,13 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
                 Math.round((target.governance?.coverage ?? 0) * 100),
                 confidence[0],
               )}</p>
+              <ReportTrajectory
+                points={target.trajectory}
+                label={copy.report.trajectory(
+                  target.trajectory?.[0]?.[0] ?? '',
+                  target.trajectory?.[target.trajectory.length - 1]?.[0] ?? '',
+                )}
+              />
               <IndicatorTable title={copy.country.economic} definitions={ECONOMIC_INDICATORS} pillar={target.economic} />
               <IndicatorTable title={copy.country.governance} definitions={GOVERNANCE_INDICATORS} pillar={target.governance} />
               {weakest.length > 0 && <p>{copy.report.weakest(weakest.map((item) => indicator(item.definition).label).join(', '))}</p>}
