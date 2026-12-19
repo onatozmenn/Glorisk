@@ -9,6 +9,7 @@ import Legend from './components/Legend.jsx';
 import Logo from './components/Logo.jsx';
 import MapView from './components/MapView.jsx';
 import MethodologyModal from './components/MethodologyModal.jsx';
+import PricingModal from './components/PricingModal.jsx';
 import RankingPanel from './components/RankingPanel.jsx';
 import SearchPalette from './components/SearchPalette.jsx';
 import SimulatorModal from './components/SimulatorModal.jsx';
@@ -56,6 +57,7 @@ export default function App() {
   const findingsOpen = urlState.view === 'findings';
   const simulatorOpen = urlState.view === 'simulator';
   const reportOpen = urlState.view === 'report';
+  const pricingOpen = urlState.view === 'pricing';
   // Addressable so a view can be linked, but replaced rather than pushed: Back
   // should leave the site, not reopen a dialog.
   const openView = useCallback((view) => setUrlState({ view }, { replace: true }), [setUrlState]);
@@ -85,14 +87,14 @@ export default function App() {
       if ((event.key === 'k' && (event.metaKey || event.ctrlKey)) || (event.key === '/' && !typing)) {
         event.preventDefault();
         setSearchOpen(true);
-      } else if (event.key === 'Escape' && !searchOpen && !methodologyOpen && !findingsOpen && !simulatorOpen && !reportOpen) {
+      } else if (event.key === 'Escape' && !searchOpen && !methodologyOpen && !findingsOpen && !simulatorOpen && !reportOpen && !pricingOpen) {
         if (rankingOpen) setRankingOpen(false);
         else if (urlState.countryId) clearSelection();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen, methodologyOpen, findingsOpen, simulatorOpen, reportOpen, rankingOpen, urlState.countryId, clearSelection]);
+  }, [searchOpen, methodologyOpen, findingsOpen, simulatorOpen, reportOpen, pricingOpen, rankingOpen, urlState.countryId, clearSelection]);
 
   if (status === 'loading') return <LoadingScreen />;
   if (status === 'error') return <ErrorScreen error={error} />;
@@ -143,6 +145,9 @@ export default function App() {
           </Button>
           <Button variant="outline" size="sm" onClick={() => openView('simulator')}>
             {copy.simulator.short}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => openView('pricing')} className="hidden md:inline-flex">
+            {copy.pricing.short}
           </Button>
           <Button variant="ghost" size="icon" onClick={() => setSearchOpen(true)} aria-label={copy.app.searchCountries}>
             <Search />
@@ -246,6 +251,7 @@ export default function App() {
         generatedAt={generatedAt}
         onClose={closeView}
       />
+      <PricingModal open={pricingOpen} onClose={closeView} />
 
       <p className="sr-only" aria-live="polite">
         {selected && selected.score !== null
