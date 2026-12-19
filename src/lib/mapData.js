@@ -33,6 +33,24 @@ export function isMarkerInViewport(marker, bounds, zoom, { margin = 4, bottomIns
   );
 }
 
+/**
+ * Whether a microstate marker belongs in the keyboard tab order. In-viewport
+ * markers always do. An offscreen marker only stays tabbable while it is both
+ * selected and currently holds keyboard focus, which covers the fly-to and
+ * mobile sheet transition without hiding a focused element from assistive
+ * tech. As soon as focus leaves (or an unfocused selected marker is panned
+ * out of view / behind the sheet) it leaves the tab order.
+ */
+export function isMarkerTabbable(
+  marker,
+  bounds,
+  zoom,
+  { margin = 4, bottomInset = 0, selected = false, focused = false } = {},
+) {
+  if (selected && focused) return true;
+  return isMarkerInViewport(marker, bounds, zoom, { margin, bottomInset });
+}
+
 /** Countries not drawn as polygons that can still be placed from coordinates. */
 export function missingPolygonMarkers(countries, polygonIds) {
   return countries.filter(

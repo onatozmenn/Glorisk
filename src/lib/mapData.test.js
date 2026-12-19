@@ -8,6 +8,7 @@ import {
   escapeHtml,
   hasCoordinates,
   isMarkerInViewport,
+  isMarkerTabbable,
   layoutMarkerPositions,
   mapTooltipHtml,
   missingPolygonMarkers,
@@ -88,6 +89,25 @@ describe('mapData', () => {
     expect(isMarkerInViewport(pixelMarker(102, 200), bounds, 2)).toBe(false);
     expect(isMarkerInViewport(null, bounds, 2)).toBe(false);
     expect(isMarkerInViewport(pixelMarker(250, 200), null, 2)).toBe(false);
+  });
+
+  it('keeps a selected marker tabbable offscreen only while it holds focus', () => {
+    const bounds = { minX: 100, minY: 100, maxX: 400, maxY: 500 };
+    const pixelMarker = (x, y) => unprojectFromPixel(x, y, 2);
+    const inside = pixelMarker(250, 200);
+    const outside = pixelMarker(500, 200);
+    const behindSheet = pixelMarker(250, 480);
+    // Visible markers stay tabbable whether or not selected or focused.
+    expect(isMarkerTabbable(inside, bounds, 2)).toBe(true);
+    expect(isMarkerTabbable(inside, bounds, 2, { selected: true })).toBe(true);
+    // Unfocused selected marker panned out of view / behind the sheet leaves the tab order.
+    expect(isMarkerTabbable(outside, bounds, 2, { selected: true, focused: false })).toBe(false);
+    expect(isMarkerTabbable(behindSheet, bounds, 2, { bottomInset: 200, selected: true, focused: false })).toBe(false);
+    // Focused selected marker keeps focus during the fly-to / sheet transition.
+    expect(isMarkerTabbable(outside, bounds, 2, { selected: true, focused: true })).toBe(true);
+    expect(isMarkerTabbable(behindSheet, bounds, 2, { bottomInset: 200, selected: true, focused: true })).toBe(true);
+    // Focus alone does not exempt an unselected offscreen marker.
+    expect(isMarkerTabbable(outside, bounds, 2, { selected: false, focused: true })).toBe(false);
   });
 
   it('spreads colliding markers apart at world zoom and keeps true anchors', () => {

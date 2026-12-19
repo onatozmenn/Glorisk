@@ -7,7 +7,7 @@ import { useI18n } from '../i18n.jsx';
 import {
   escapeHtml,
   hasCoordinates,
-  isMarkerInViewport,
+  isMarkerTabbable,
   layoutMarkerPositions,
   mapTooltipHtml,
   mapTooltipText,
@@ -253,6 +253,7 @@ function MicrostateMarker({
   onSelect,
   onHover,
   onLeave,
+  onFocusChange,
 }) {
   const markerRef = useRef(null);
 
@@ -270,10 +271,12 @@ function MicrostateMarker({
     else element.removeAttribute('aria-current');
     const handleFocus = () => {
       onHover(id);
+      onFocusChange(id, true);
       layer.openTooltip?.();
     };
     const handleBlur = () => {
       onLeave(id);
+      onFocusChange(id, false);
       layer.closeTooltip?.();
     };
     const handleKeyDown = (event) => {
@@ -291,7 +294,7 @@ function MicrostateMarker({
       element.removeEventListener('blur', handleBlur);
       element.removeEventListener('keydown', handleKeyDown);
     };
-  }, [id, ariaLabel, selected, tabbable, onSelect, onHover, onLeave]);
+  }, [id, ariaLabel, selected, tabbable, onSelect, onHover, onLeave, onFocusChange]);
 
   return (
     <CircleMarker
@@ -334,11 +337,15 @@ function MicrostateMarkers({ markers, byId, selectedId, bandFilter, bottomInset 
     };
   });
   const [hoveredId, setHoveredId] = useState(null);
+  const [focusedId, setFocusedId] = useState(null);
   const handleHover = useCallback((id) => setHoveredId(id), []);
   const handleLeave = useCallback(
     (id) => setHoveredId((current) => (current === id ? null : current)),
     [],
   );
+  const handleFocusChange = useCallback((id, focused) => {
+    setFocusedId((current) => (focused ? id : current === id ? null : current));
+  }, []);
 
   useEffect(() => {
     const update = () => {
@@ -380,8 +387,15 @@ function MicrostateMarkers({ markers, byId, selectedId, bandFilter, bottomInset 
         const selected = selectedId === position.id;
         // Offscreen markers (and markers behind the mobile detail sheet) leave
         // the tab order and are hidden from assistive tech until panned in.
-        // The selected marker stays tabbable so keyboard selection keeps focus.
-        const tabbable = selected || isMarkerInViewport(position, view.bounds, view.zoom, { margin: 4, bottomInset });
+        // Only the selected marker that currently holds keyboard focus stays
+        // tabbable across the fly-to / sheet transition; an unfocused selected
+        // marker that leaves the viewport is removed from the tab order too.
+        const tabbable = isMarkerTabbable(position, view.bounds, view.zoom, {
+          margin: 4,
+          bottomInset,
+          selected,
+          focused: focusedId === position.id,
+        });
         const tooltipText = mapTooltipText(country, null, {
           countryName,
           bandLabel,
@@ -402,6 +416,7 @@ function MicrostateMarkers({ markers, byId, selectedId, bandFilter, bottomInset 
             onSelect={onSelect}
             onHover={handleHover}
             onLeave={handleLeave}
+            onFocusChange={handleFocusChange}
           />
         );
       })}
