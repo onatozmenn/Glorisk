@@ -67,7 +67,7 @@ export function labelAnchorsFromGeometry(geometry) {
  * Selected country first, then larger polygons, then ISO3; microstates (area 0)
  * wait until zoom >= 5 unless selected. Accepted labels never overlap.
  */
-export function layoutCountryLabels(entries, zoom, { selectedId = null, minMicroZoom = MICRO_LABEL_MIN_ZOOM } = {}) {
+export function layoutCountryLabels(entries, zoom, { selectedId = null, minMicroZoom = MICRO_LABEL_MIN_ZOOM, bounds = null } = {}) {
   const candidates = entries
     .filter((entry) => entry && entry.label && Number.isFinite(entry.latitude) && Number.isFinite(entry.longitude))
     .filter((entry) => entry.id === selectedId || (entry.area ?? 0) > 0 || zoom >= minMicroZoom)
@@ -89,6 +89,15 @@ export function layoutCountryLabels(entries, zoom, { selectedId = null, minMicro
         bottom: y + height / 2 + LABEL_PAD_Y,
       };
     })
+    // A label whose box would be clipped by the map viewport is skipped so
+    // long names never appear half-cut at the container edge.
+    .filter(
+      (entry) =>
+        entry.selected ||
+        !bounds ||
+        (entry.left >= bounds.minX + 2 && entry.right <= bounds.maxX - 2 &&
+          entry.top >= bounds.minY + 2 && entry.bottom <= bounds.maxY - 2),
+    )
     .sort((a, b) => {
       if (a.selected !== b.selected) return a.selected ? -1 : 1;
       const areaDiff = (b.area ?? 0) - (a.area ?? 0);

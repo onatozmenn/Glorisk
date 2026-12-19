@@ -93,15 +93,20 @@ in screen space with hairline leaders back to their true coordinates, then
 settle onto their exact positions as the map zooms in, so every microstate stays
 individually hoverable and clickable on the world view. Hovering a country shows
 its name, score, rank and band; two compact controls at the top right center the
-selected country and reset the view to the world.
+selected country and reset the view to the world. On mobile the focus flight
+uses asymmetric bottom padding equal to the 68dvh detail sheet, so the selected
+polygon or microstate is centred in the visible strip above the panel instead
+of behind it.
 
 In Turkish the English Esri reference-label tiles are replaced with a
 collision-aware layer of **Turkish country labels** generated from the same
-localized country-name resolver (`?lang=tr`): the selected country always
-shows, larger polygons win at low zoom, microstate labels wait until zoom 5,
-and label density grows as the map zooms in (53 labels on the world view, 101
-at zoom 3, 140 at zoom 4, 195 at zoom 5 on the current dataset) without any
-label boxes overlapping.
+localized country-name resolver (`?lang=tr`), and the dark base switches to
+Esri's label-free **World Hillshade (Dark)** so no English country or water
+labels remain. The selected country always shows, larger polygons win at low
+zoom, microstate labels wait until zoom 5, labels whose box would clip the map
+edge are skipped, and label density grows as the map zooms in (53 labels in the
+full world layout, 101 at zoom 3, 140 at zoom 4, 195 at zoom 5 on the current
+dataset, before viewport-edge culling) without any overlapping boxes.
 
 ![Turkish map labels and the localized country panel](docs/screenshot-map-tr.png)
 

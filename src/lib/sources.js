@@ -88,7 +88,7 @@ export const SOURCE_CATALOG = [
     group: 'basemap',
     name: 'Esri basemaps',
     url: 'https://www.esri.com',
-    description: 'Dark canvas and satellite tiles, with reference labels; OpenStreetMap and GIS User Community contributors.',
+    description: 'Dark canvas, label-free dark hillshade and satellite tiles, with reference labels for English maps; OpenStreetMap and GIS User Community contributors.',
   },
 ];
 

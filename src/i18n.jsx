@@ -372,9 +372,9 @@ export const COPY = {
         esri: {
           name: 'Esri basemaps',
           publisher: 'Esri',
-          description: 'Dark canvas and satellite tiles with reference labels; OpenStreetMap and GIS User Community contributors.',
+          description: 'Dark canvas, label-free dark hillshade (Turkish maps) and satellite tiles; English maps add reference labels. OpenStreetMap and GIS User Community contributors.',
           vintage: 'Live tile service',
-          coverage: 'World Dark Gray Canvas · World Imagery · reference labels',
+          coverage: 'World Dark Gray Canvas · World Hillshade (Dark) · World Imagery · reference labels',
           access: 'Public tile services · attribution on map',
         },
         'worldbank-meta': {
@@ -884,9 +884,9 @@ export const COPY = {
         esri: {
           name: 'Esri harita tabanları',
           publisher: 'Esri',
-          description: 'Referans etiketleriyle koyu kanvas ve uydu döşemeleri; OpenStreetMap ve GIS User Community katkıları.',
+          description: 'Koyu kanvas, etiketsiz koyu kabartma (Türkçe haritalar) ve uydu döşemeleri; İngilizce haritalar referans etiketleri ekler. OpenStreetMap ve GIS User Community katkıları.',
           vintage: 'Canlı döşeme hizmeti',
-          coverage: 'World Dark Gray Canvas · World Imagery · referans etiketleri',
+          coverage: 'World Dark Gray Canvas · World Hillshade (Dark) · World Imagery · referans etiketleri',
           access: 'Herkese açık döşeme hizmetleri · atıf haritada',
         },
         'worldbank-meta': {
