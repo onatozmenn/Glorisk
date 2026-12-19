@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { fetchCountries, fetchIndicator } from './worldbank.mjs';
+import { withCoordinateFallbacks } from './coordinates.mjs';
 import { displayName } from './displayNames.mjs';
 import { buildDiagnostics } from './diagnostics.mjs';
 import { buildValidation } from './validation.mjs';
@@ -122,7 +123,7 @@ async function fetchAllSeries(definitions, source) {
 async function main() {
   log(`building data for ${FROM_YEAR}-${CURRENT_YEAR}`);
 
-  const countryMeta = await fetchCountries();
+  const countryMeta = withCoordinateFallbacks(await fetchCountries());
   const economicSeries = await fetchAllSeries(ECONOMIC_INDICATORS, undefined);
   const governanceSeries = await fetchAllSeries(GOVERNANCE_INDICATORS, 3);
   log(`${countryMeta.length} countries in scope`);

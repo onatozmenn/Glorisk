@@ -71,7 +71,7 @@ check(
 );
 const mapLocated = scored.filter((country) => polygonIds.has(country.id) || hasCoordinates(country)).length;
 check(
-  mapLocated >= scored.length - 10,
+  mapLocated === scored.length,
   `only ${mapLocated}/${scored.length} scored countries can be placed on the map (polygon or coordinates)`,
 );
 
