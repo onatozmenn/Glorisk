@@ -20,25 +20,25 @@ const STYLES = {
     muted: 'text-muted-foreground',
     error: 'text-rose-400',
     toggleGroup: 'border-border',
-    toggleActive: 'bg-sky-400/15 text-sky-300',
+    toggleActive: 'bg-foreground text-background',
     toggleIdle: 'text-muted-foreground hover:text-foreground',
-    list: 'border-border',
-    option: 'hover:bg-muted/60',
+    list: 'border-border bg-popover',
+    option: 'hover:bg-muted/50',
     optionCode: 'text-muted-foreground',
     optionDesc: 'text-foreground/90',
     optionRate: 'text-foreground',
-    caveat: 'border-amber-500/20 bg-amber-500/5 text-amber-200/90',
-    caveatMeta: 'text-amber-200/70',
-    link: 'text-sky-300',
-    card: 'border-border bg-card',
+    caveat: 'border-amber-500/60 text-muted-foreground',
+    caveatMeta: 'text-muted-foreground/80',
+    link: 'text-sky-400 hover:text-sky-300',
+    card: 'border-border',
     badge: 'border-border text-foreground',
     clear: 'text-muted-foreground hover:text-foreground',
     desc: 'text-muted-foreground',
     meta: 'text-muted-foreground/80',
-    note: 'border-amber-500/20 bg-amber-500/5 text-amber-200/90',
+    note: 'border-amber-500/60 text-muted-foreground',
     applied: 'text-muted-foreground/80',
-    warn: 'text-amber-200/80',
-    source: 'text-muted-foreground/60',
+    warn: 'text-amber-300/90',
+    source: 'text-muted-foreground/80',
   },
   light: {
     label: 'text-neutral-500',
@@ -47,25 +47,25 @@ const STYLES = {
     muted: 'text-neutral-500',
     error: 'text-rose-700',
     toggleGroup: 'border-neutral-300',
-    toggleActive: 'bg-sky-50 text-sky-900',
+    toggleActive: 'bg-neutral-900 text-white',
     toggleIdle: 'text-neutral-500 hover:text-neutral-900',
     list: 'border-neutral-300 bg-white',
     option: 'hover:bg-neutral-100',
     optionCode: 'text-neutral-500',
     optionDesc: 'text-neutral-800',
     optionRate: 'text-neutral-900',
-    caveat: 'border-amber-300 bg-amber-50 text-amber-900',
-    caveatMeta: 'text-amber-800',
-    link: 'text-sky-700',
-    card: 'border-neutral-300 bg-neutral-50',
+    caveat: 'border-amber-500 text-neutral-700',
+    caveatMeta: 'text-neutral-500',
+    link: 'text-sky-700 hover:text-sky-900',
+    card: 'border-neutral-300 bg-white',
     badge: 'border-neutral-300 text-neutral-900',
     clear: 'text-neutral-500 hover:text-neutral-900',
     desc: 'text-neutral-600',
     meta: 'text-neutral-500',
-    note: 'border-amber-300 bg-amber-50 text-amber-900',
+    note: 'border-amber-500 text-neutral-700',
     applied: 'text-neutral-500',
-    warn: 'text-amber-700',
-    source: 'text-neutral-400',
+    warn: 'text-amber-800',
+    source: 'text-neutral-500',
   },
 };
 
@@ -193,20 +193,20 @@ export default function HsCodePicker({
   };
 
   return (
-    <div className={`space-y-2 ${className}`}>
+    <div className={`space-y-2.5 ${className}`}>
       <div className="print:hidden">
-        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-          <label htmlFor={id} className={`text-[11px] uppercase tracking-wider ${styles.label}`}>
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor={id} className={`text-[10px] font-medium uppercase tracking-wider ${styles.label}`}>
             {copy.hs.label}
           </label>
-          <div role="group" aria-label={copy.hs.regimeLabel} className={`inline-flex rounded-lg border p-0.5 ${styles.toggleGroup}`}>
+          <div role="group" aria-label={copy.hs.regimeLabel} className={`inline-flex rounded-md border p-0.5 ${styles.toggleGroup}`}>
             {REGIMES.map((item) => (
               <button
                 key={item}
                 type="button"
                 aria-pressed={regime === item}
                 onClick={() => switchRegime(item)}
-                className={`rounded-md px-2 py-0.5 text-[10px] font-medium transition ${
+                className={`rounded px-2.5 py-1 text-[10px] font-medium transition ${
                   regime === item ? styles.toggleActive : styles.toggleIdle
                 }`}
               >
@@ -260,14 +260,14 @@ export default function HsCodePicker({
       </div>
 
       {regime === 'eu' && (
-        <div className={`rounded-lg border p-2.5 text-[10px] leading-relaxed ${styles.caveat}`}>
+        <div className={`border-l-2 pl-3 text-[11px] leading-relaxed ${styles.caveat}`}>
           <p>{copy.hs.euCaveat}</p>
-          {euSourceDate && <p className={`mt-1 ${styles.caveatMeta}`}>{copy.hs.sourceEu(euSourceDate)}</p>}
+          {euSourceDate && <p className={`mt-1 text-[10px] ${styles.caveatMeta}`}>{copy.hs.sourceEu(euSourceDate)}</p>}
           <a
             href={lookupHref}
             target="_blank"
             rel="noreferrer"
-            className={`mt-1 inline-block font-medium underline-offset-2 hover:underline ${styles.link}`}
+            className={`mt-1 inline-block text-[11px] font-medium underline underline-offset-2 ${styles.link}`}
           >
             {copy.hs.lookup}
           </a>
@@ -279,7 +279,7 @@ export default function HsCodePicker({
           <div className="flex items-start justify-between gap-2">
             <span className="font-mono text-xs">{value.code}</span>
             <span className="flex items-center gap-2">
-              <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${styles.badge}`}>
+              <span className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] ${styles.badge}`}>
                 {value.general || copy.hs.footnoteBadge}
               </span>
               <button
@@ -291,15 +291,15 @@ export default function HsCodePicker({
               </button>
             </span>
           </div>
-          <p className={`mt-0.5 text-[11px] ${styles.desc}`}>{value.description}</p>
+          <p className={`mt-1 text-[11px] leading-snug ${styles.desc}`}>{value.description}</p>
           {value.units && (
-            <p className={`mt-0.5 text-[10px] ${styles.meta}`}>
+            <p className={`mt-1 text-[10px] ${styles.meta}`}>
               {copy.hs.unit}: <span className="font-mono">{value.units}</span>
             </p>
           )}
           {value.note && (
-            <div className={`mt-1.5 rounded-md border p-2 text-[10px] leading-relaxed ${styles.note}`}>
-              <span className="font-semibold uppercase tracking-wide">{copy.hs.noteLabel}</span>
+            <div className={`mt-2 border-l-2 pl-2.5 text-[11px] leading-relaxed ${styles.note}`}>
+              <span className="block text-[10px] font-medium uppercase tracking-wider">{copy.hs.noteLabel}</span>
               {value.note.split(' | ').map((part, index) => (
                 <span key={index} className="mt-0.5 block">
                   {part}
@@ -307,7 +307,7 @@ export default function HsCodePicker({
               ))}
             </div>
           )}
-          <p className={`mt-1 flex items-center gap-1 text-[10px] ${applied ? styles.applied : styles.warn}`}>
+          <p className={`mt-1.5 flex items-center gap-1 text-[10px] ${applied ? styles.applied : styles.warn}`}>
             {applied ? (
               <>
                 <Check className="size-3" /> {copy.hs.applied}
@@ -319,7 +319,7 @@ export default function HsCodePicker({
             )}
           </p>
           {selectedSourceDate && (
-            <p className={`mt-0.5 text-[10px] ${styles.source}`}>
+            <p className={`mt-1 text-[10px] leading-snug ${styles.source}`}>
               {valueRegime === 'eu' ? copy.hs.sourceEu(selectedSourceDate) : copy.hs.sourceUs(selectedSourceDate)}
             </p>
           )}

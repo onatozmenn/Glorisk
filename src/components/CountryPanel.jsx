@@ -1,20 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Info, X } from 'lucide-react';
+import { X } from 'lucide-react';
 
 import Sparkline from './Sparkline.jsx';
 import RegionalContext from './RegionalContext.jsx';
 import { loadHistory } from '../lib/dataClient.js';
-import { formatValue } from '../lib/format.js';
+import { formatDecimal, formatValue } from '../lib/format.js';
 import { CONFIDENCE_LEVELS, ECONOMIC_INDICATORS, GOVERNANCE_INDICATORS } from '../lib/riskModel.js';
 import { useI18n } from '../i18n.jsx';
-import { Badge } from './ui/badge.jsx';
 import { Button } from './ui/button.jsx';
-import { Card } from './ui/card.jsx';
 
 const CONFIDENCE_STYLE = {
-  high: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-300',
-  medium: 'border-amber-500/20 bg-amber-500/10 text-amber-300',
-  low: 'border-rose-500/20 bg-rose-500/10 text-rose-300',
+  high: 'border-emerald-500/60',
+  medium: 'border-amber-500/60',
+  low: 'border-rose-500/60',
 };
 
 function IndicatorRow({ definition, component, history, isGovernance }) {
@@ -24,30 +22,29 @@ function IndicatorRow({ definition, component, history, isGovernance }) {
   return (
     <li className="py-2.5">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="flex items-center gap-1.5 text-sm text-foreground" title={text.description}>
+        <span className="text-[13px] text-foreground/90" title={text.description}>
           {text.label}
-          <Info size={11} className="text-muted-foreground/60" />
         </span>
         <span className="flex items-baseline gap-2">
-          <span className="font-mono text-sm text-foreground">
+          <span className="font-mono text-[13px] text-foreground">
             {isGovernance
               ? component?.value === undefined || component?.value === null
                 ? '—'
-                : `${component.value.toFixed(1)}/100`
+                : `${formatDecimal(component.value, locale, 1)}/100`
               : formatValue(component?.value, text.unit, locale)}
           </span>
           <span className="font-mono text-[10px] text-muted-foreground">{component?.year ?? copy.country.notAvailable}</span>
         </span>
       </div>
       <div className="mt-1.5 flex items-center gap-2">
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+        <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-sky-500 to-rose-500 transition-[width] duration-500"
+            className="h-full rounded-full bg-foreground/60"
             style={{ width: `${score ?? 0}%`, opacity: score === null ? 0.15 : 1 }}
           />
         </div>
         <Sparkline points={history} color="#71717a" width={40} height={14} ariaLabel={copy.country.history(text.label)} />
-        <span className="w-8 text-right font-mono text-[11px] text-muted-foreground">{score === null ? '—' : Math.round(score)}</span>
+        <span className="w-6 text-right font-mono text-[10px] text-muted-foreground">{score === null ? '—' : Math.round(score)}</span>
       </div>
     </li>
   );
@@ -56,19 +53,19 @@ function IndicatorRow({ definition, component, history, isGovernance }) {
 function Pillar({ title, pillar, definitions, history, isGovernance }) {
   const { copy } = useI18n();
   return (
-    <Card className="gap-2 p-4">
-      <header className="flex items-baseline justify-between">
-        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-        <span className="font-mono text-lg text-foreground">
+    <section className="border-b border-border px-4 py-4">
+      <header className="flex items-baseline justify-between gap-3">
+        <h3 className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{title}</h3>
+        <span className="font-mono text-base text-foreground">
           {pillar?.usable && pillar.score !== null ? Math.round(pillar.score) : '—'}
-          <span className="text-xs text-muted-foreground">/100</span>
+          <span className="text-[11px] text-muted-foreground">/100</span>
         </span>
       </header>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="mt-0.5 text-[11px] text-muted-foreground">
         {copy.country.coverage(Math.round((pillar?.coverage ?? 0) * 100))}
         {!pillar?.usable && copy.country.excluded}
       </p>
-      <ul className="divide-y divide-border">
+      <ul className="mt-2 divide-y divide-border/70">
         {definitions.map((definition) => (
           <IndicatorRow
             key={definition.key}
@@ -79,13 +76,13 @@ function Pillar({ title, pillar, definitions, history, isGovernance }) {
           />
         ))}
       </ul>
-    </Card>
+    </section>
   );
 }
 
 /** Remounted per country by the parent, so the loader starts from a clean slate. */
 export default function CountryPanel({ country, countries, onSelect, onClose }) {
-  const { copy, bandLabel, confidence: confidenceText, regionLabel, incomeLabel, countryName } = useI18n();
+  const { copy, bandLabel, confidence: confidenceText, regionLabel, incomeLabel, countryName, locale } = useI18n();
   const localizedName = countryName(country);
   const [history, setHistory] = useState(null);
 
@@ -107,56 +104,46 @@ export default function CountryPanel({ country, countries, onSelect, onClose }) 
 
   return (
     <aside className="flex h-full flex-col bg-background" aria-label={copy.country.detail(localizedName)}>
-      <header className="flex items-start justify-between gap-3 border-b border-border p-4">
-        <div className="flex min-w-0 items-center gap-3">
-          {country.iso2 && (
-            <img
-              src={`https://flagcdn.com/w40/${country.iso2.toLowerCase()}.png`}
-              alt=""
-              width={32}
-              height={24}
-              loading="lazy"
-              className="h-6 w-8 shrink-0 rounded object-cover ring-1 ring-border"
-            />
-          )}
-          <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold text-foreground">{localizedName}</h2>
-            <p className="truncate text-[11px] text-muted-foreground">
-              {regionLabel(country.region)}
-              {country.incomeLevel ? ` · ${incomeLabel(country.incomeLevel)}` : ''}
-            </p>
-          </div>
+      <header className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-base font-semibold leading-tight text-foreground">{localizedName}</h2>
+          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+            {regionLabel(country.region)}
+            {country.incomeLevel ? ` · ${incomeLabel(country.incomeLevel)}` : ''}
+          </p>
         </div>
-        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label={copy.country.close}>
+        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label={copy.country.close} className="-mr-1 -mt-1 text-muted-foreground hover:text-foreground">
           <X />
         </Button>
       </header>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-        <Card className="gap-3 p-4">
-          <div className="flex items-end justify-between gap-4">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <section className="space-y-4 border-b border-border px-4 py-4">
+          <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{copy.country.composite}</p>
-              <p className="flex items-baseline gap-2">
-                <span className="text-4xl font-bold text-foreground">{country.score === null ? '—' : Math.round(country.score)}</span>
-                <span className="text-sm text-muted-foreground/70">/100</span>
+              <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.country.composite}</p>
+              <p className="mt-1 flex items-baseline gap-1.5">
+                <span className="font-mono text-4xl font-semibold tracking-tight text-foreground">
+                  {country.score === null ? '—' : Math.round(country.score)}
+                </span>
+                <span className="text-xs text-muted-foreground">/100</span>
               </p>
             </div>
             <div className="text-right">
-              <Badge
-                className="border-0 font-semibold text-neutral-950"
+              <span
+                className="inline-block rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-950"
                 style={{ backgroundColor: country.band?.color ?? '#52525b' }}
               >
                 {country.band ? bandLabel(country.band) : copy.country.noData}
-              </Badge>
+              </span>
               <p className="mt-1.5 text-[11px] text-muted-foreground">
                 {copy.country.rank(country.rank, country.percentileNow)}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 border-t border-border pt-3">
-            <Sparkline points={country.trajectory} color={country.band?.color} width={140} height={32} ariaLabel={copy.country.trajectory} />
+          <div className="flex items-center gap-3">
+            <Sparkline points={country.trajectory} color={country.band?.color} width={120} height={28} ariaLabel={copy.country.trajectory} />
             <div className="text-[11px] leading-tight text-muted-foreground">
               {trend === null ? (
                 copy.country.noTrajectory
@@ -164,7 +151,7 @@ export default function CountryPanel({ country, countries, onSelect, onClose }) 
                 <>
                   <span className={trend > 0 ? 'text-rose-400' : 'text-emerald-400'}>
                     {trend > 0 ? '+' : ''}
-                    {trend.toFixed(1)} {copy.country.points}
+                    {formatDecimal(trend, locale, 1)} {copy.country.points}
                   </span>{' '}
                   {copy.country.since} {country.trajectory[0][0]}
                 </>
@@ -172,10 +159,10 @@ export default function CountryPanel({ country, countries, onSelect, onClose }) 
             </div>
           </div>
 
-          <p className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${CONFIDENCE_STYLE[country.confidence]}`}>
-            <strong>{localizedConfidence[0] || confidence?.label}</strong> — {localizedConfidence[1] || confidence?.description}
+          <p className={`border-l-2 pl-2.5 text-[11px] leading-relaxed text-muted-foreground ${CONFIDENCE_STYLE[country.confidence]}`}>
+            <strong className="font-medium text-foreground/90">{localizedConfidence[0] || confidence?.label}</strong> — {localizedConfidence[1] || confidence?.description}
           </p>
-        </Card>
+        </section>
 
         <Pillar title={copy.country.economic} pillar={country.economic} definitions={ECONOMIC_INDICATORS} history={history} />
         <Pillar title={copy.country.governance} pillar={country.governance} definitions={GOVERNANCE_INDICATORS} history={history} isGovernance />

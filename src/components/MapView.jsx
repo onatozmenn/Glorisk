@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GeoJSON, MapContainer, TileLayer, ZoomControl, useMap } from 'react-leaflet';
-import 'leaflet/dist/leaflet.css';
 import { useI18n } from '../i18n.jsx';
 
 const BASEMAPS = {

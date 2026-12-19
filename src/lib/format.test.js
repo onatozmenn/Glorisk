@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatPercentPoints } from './format.js';
+import { formatDecimal, formatPercentPoints } from './format.js';
 
 describe('formatPercentPoints', () => {
   it('keeps fractional duties instead of rounding them to integers', () => {
@@ -13,5 +13,14 @@ describe('formatPercentPoints', () => {
   it('caps at two decimals and handles non-finite values', () => {
     expect(formatPercentPoints(12.345, 'en-US')).toBe('12.35');
     expect(formatPercentPoints(Number.NaN, 'en-US')).toBe('0');
+  });
+});
+
+describe('formatDecimal', () => {
+  it('formats fixed decimals with the locale separator', () => {
+    expect(formatDecimal(72.4, 'en-US', 1)).toBe('72.4');
+    expect(formatDecimal(72.4, 'tr-TR', 1)).toBe('72,4');
+    expect(formatDecimal(0.91, 'tr-TR', 2)).toBe('0,91');
+    expect(formatDecimal(Number.NaN, 'en-US', 1)).toBe('—');
   });
 });

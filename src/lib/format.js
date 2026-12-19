@@ -17,6 +17,13 @@ export function formatPercentPoints(value, locale = 'en-US', maximumFractionDigi
   return new Intl.NumberFormat(locale, { maximumFractionDigits }).format(number);
 }
 
+/** Formats a plain decimal with a fixed number of digits in the given locale. */
+export function formatDecimal(value, locale = 'en-US', digits = 1) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '—';
+  return new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(number);
+}
+
 export function formatDate(iso, locale) {
   if (!iso) return '—';
   const date = new Date(iso);

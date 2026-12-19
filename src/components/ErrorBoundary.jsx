@@ -18,14 +18,14 @@ export default class ErrorBoundary extends Component {
     if (!this.state.error) return this.props.children;
     return (
       <div className="flex h-full items-center justify-center p-6">
-        <div className="max-w-sm rounded-xl border border-rose-500/20 bg-rose-500/5 p-4 text-center">
-          <AlertTriangle className="mx-auto mb-2 text-rose-400" size={22} />
-          <p className="text-sm text-rose-200">{this.context.copy.error.panel}</p>
-          <p className="mt-1 font-mono text-[11px] text-rose-300/70">{this.state.error.message}</p>
+        <div className="max-w-sm border-l-2 border-rose-500/60 pl-4 text-left">
+          <AlertTriangle className="mb-2 text-rose-400" size={20} />
+          <p className="text-sm text-foreground">{this.context.copy.error.panel}</p>
+          <p className="mt-1 font-mono text-[11px] text-muted-foreground">{this.state.error.message}</p>
           <button
             type="button"
             onClick={() => this.setState({ error: null })}
-            className="mt-3 rounded-lg border border-border px-3 py-1.5 text-xs text-foreground hover:bg-muted"
+            className="mt-3 rounded-md border border-border px-3 py-1.5 text-xs text-foreground transition hover:bg-muted/50"
           >
             {this.context.copy.error.retry}
           </button>

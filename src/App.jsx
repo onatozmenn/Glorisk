@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Info, Layers, List, Loader2, Search, TriangleAlert } from 'lucide-react';
+import { Calculator, Info, Layers, Lightbulb, List, Loader2, Search, TriangleAlert } from 'lucide-react';
 
 import CountryPanel from './components/CountryPanel.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
@@ -123,28 +123,30 @@ export default function App() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
-      <header className="z-[1500] flex h-12 shrink-0 items-center gap-3 border-b border-border bg-background/90 px-3 backdrop-blur-md sm:px-4">
+      <header className="z-[1500] flex h-12 shrink-0 items-center gap-3 border-b border-border bg-background px-3 sm:px-4">
         <div className="flex items-center gap-2.5">
-          <Logo size={26} />
+          <Logo size={22} className="text-foreground" />
           <span className="text-base font-semibold tracking-tight text-foreground">Glorisk</span>
-          <span className="hidden text-[11px] text-muted-foreground md:block">{copy.app.tagline}</span>
+          <span className="hidden text-xs text-muted-foreground lg:block">{copy.app.tagline}</span>
         </div>
 
-        <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <div className="hidden sm:block">
+        <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
+          <div className="mr-2 hidden w-48 lg:block">
             <WeightControl
               value={urlState.economicWeight}
               onChange={(value) => setUrlState({ economicWeight: value }, { replace: true })}
             />
           </div>
 
-          <Button variant="outline" size="sm" onClick={() => openView('findings')}>
-            {copy.app.findings}
+          <Button variant="ghost" size="sm" className="px-2 sm:px-2.5" onClick={() => openView('findings')} aria-label={copy.app.findings} title={copy.app.findings}>
+            <Lightbulb className="size-3.5" />
+            <span className="hidden sm:inline">{copy.app.findings}</span>
           </Button>
-          <Button variant="outline" size="sm" onClick={() => openView('simulator')}>
-            {copy.simulator.short}
+          <Button variant="ghost" size="sm" className="px-2 sm:px-2.5" onClick={() => openView('simulator')} aria-label={copy.simulator.short} title={copy.simulator.short}>
+            <Calculator className="size-3.5" />
+            <span className="hidden sm:inline">{copy.simulator.short}</span>
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => setSearchOpen(true)} aria-label={copy.app.searchCountries}>
+          <Button variant="ghost" size="icon" onClick={() => setSearchOpen(true)} aria-label={copy.app.searchCountries} title={copy.app.searchCountries}>
             <Search />
           </Button>
           <Button
@@ -156,10 +158,10 @@ export default function App() {
           >
             <Layers />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => setRankingOpen(true)} aria-label={copy.app.openRanking} className="lg:hidden">
+          <Button variant="ghost" size="icon" onClick={() => setRankingOpen(true)} aria-label={copy.app.openRanking} title={copy.app.openRanking} className="lg:hidden">
             <List />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => openView('method')} aria-label={copy.app.methodology}>
+          <Button variant="ghost" size="icon" onClick={() => openView('method')} aria-label={copy.app.methodology} title={copy.app.methodology}>
             <Info />
           </Button>
         </div>
@@ -196,19 +198,28 @@ export default function App() {
       </div>
 
       {!isDesktop && detail && (
-        <div className="fixed inset-x-0 bottom-0 z-[2000] h-[68dvh] overflow-hidden rounded-t-2xl border-t border-border shadow-2xl">
+        <div className="fixed inset-x-0 bottom-0 z-[2000] h-[68dvh] overflow-hidden rounded-t-xl border-t border-border bg-background shadow-2xl">
           {detail}
         </div>
       )}
 
       {rankingOpen && !isDesktop && (
         <div className="fixed inset-0 z-[2500] flex" onMouseDown={() => setRankingOpen(false)}>
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="absolute inset-0 bg-black/55" />
           <div
-            className="relative flex h-full w-80 max-w-[85vw] flex-col bg-background"
+            className="relative flex h-full w-80 max-w-[85vw] flex-col border-r border-border bg-background"
             onMouseDown={(event) => event.stopPropagation()}
           >
-            <ErrorBoundary>{ranking}</ErrorBoundary>
+            <div className="border-b border-border p-4">
+              <p className="mb-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.weight.blend}</p>
+              <WeightControl
+                value={urlState.economicWeight}
+                onChange={(value) => setUrlState({ economicWeight: value }, { replace: true })}
+              />
+            </div>
+            <div className="min-h-0 flex-1 overflow-hidden">
+              <ErrorBoundary>{ranking}</ErrorBoundary>
+            </div>
           </div>
         </div>
       )}
