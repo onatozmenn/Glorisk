@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 
-import { DEFAULT_INPUTS, ENTRY_MODES, MAX_TARIFF, computeProfit, tariffSensitivity, validateInputs } from '../lib/profitModel.js';
+import { DEFAULT_INPUTS, ENTRY_MODES, MAX_TARIFF, computeProfit, validateInputs } from '../lib/profitModel.js';
 import { formatDecimal, formatPercentPoints } from '../lib/format.js';
 import { isEuMemberId } from '../lib/tariffRegimes.js';
 import { useI18n } from '../i18n.jsx';
@@ -13,6 +13,8 @@ import { Label } from './ui/label.jsx';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group.jsx';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select.jsx';
 import { Slider } from './ui/slider.jsx';
+
+const ProfitCurve = lazy(() => import('./ProfitCurve.jsx'));
 
 function Field({ id, label, children }) {
   return (
@@ -32,37 +34,6 @@ function Stat({ label, value, sub, tone = 'default' }) {
       <span className="block text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
       <span className={`mt-1 block font-mono text-lg leading-tight ${toneClass}`}>{value}</span>
       {sub && <span className="mt-0.5 block text-[10px] text-muted-foreground">{sub}</span>}
-    </div>
-  );
-}
-
-/**
- * Annual profit at each duty rate in the grid. Bars are scaled to the largest
- * absolute profit so a loss is as visible as a gain, and coloured by sign.
- */
-function SensitivityBars({ inputs }) {
-  const { copy, locale } = useI18n();
-  const bars = useMemo(() => tariffSensitivity(inputs), [inputs]);
-  const max = Math.max(...bars.map((bar) => Math.abs(bar.pretaxProfit)), 1);
-  const money = useMemo(
-    () => new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }),
-    [locale],
-  );
-
-  return (
-    <div className="space-y-2" role="img" aria-label={copy.simulator.sensitivity}>
-      {bars.map((bar) => (
-        <div key={bar.tariff} className="grid grid-cols-[2.5rem_1fr_5rem] items-center gap-2">
-          <span className="font-mono text-[10px] text-muted-foreground">{formatPercentPoints(bar.tariff * 100, locale)}%</span>
-          <div className="h-1 rounded-full bg-muted">
-            <div
-              className={`h-full rounded-full ${bar.pretaxProfit >= 0 ? 'bg-emerald-500' : 'bg-rose-500'}`}
-              style={{ width: `${Math.max(2, (Math.abs(bar.pretaxProfit) / max) * 100)}%` }}
-            />
-          </div>
-          <span className="text-right font-mono text-[10px] text-foreground/80">{money.format(bar.pretaxProfit)}</span>
-        </div>
-      ))}
     </div>
   );
 }
@@ -314,7 +285,19 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
 
               <section className="space-y-3 border-t border-border pt-5">
                 <h3 className="text-[13px] font-semibold text-foreground">{copy.simulator.sensitivity}</h3>
-                <SensitivityBars inputs={form} />
+                <Suspense fallback={<div className="h-[156px] w-full" aria-hidden="true" />}>
+                  <ProfitCurve inputs={form} currentDuty={duty} currentProfit={result.pretaxProfit} />
+                </Suspense>
+                <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-0.5 w-3 bg-foreground" />
+                    {copy.simulator.pretaxProfit}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block size-1.5 rounded-full bg-sky-400" />
+                    {copy.simulator.tariff} · {dutyText}%
+                  </span>
+                </div>
               </section>
 
               <p className="border-l-2 border-amber-500/60 pl-3 text-[11px] leading-relaxed text-muted-foreground">

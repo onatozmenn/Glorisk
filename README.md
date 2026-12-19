@@ -64,6 +64,14 @@ sources sit beside the score, clearly separated from the arithmetic:
   view compute bilateral corridor flows, preferring the reporter's own figure and
   labelling a partner-reported mirror when the direct figure is missing.
 
+Charts are built with **Recharts** and loaded as a separate lazy chunk: the
+trajectory line chart has a crosshair and shared tooltip, the profit estimator
+is a continuous duty-vs-profit curve with a reference marker at the current
+assumption, the findings scatter has hover details and clickable points, and
+the comparison view adds a radar profile and grouped goods-trade bars. The
+report keeps a print-safe vector trajectory in Section 04. Every chart follows
+the same dark theme palette defined in `src/lib/chartTheme.js`.
+
 Every country now also opens with a **three-line trajectory chart** (composite,
 economic, governance) reconstructed from the raw indicator history and the
 published reference distributions, an **IMF outlook table**, a **trade profile**
@@ -213,6 +221,13 @@ scripts/branding/
 src/lib/
   riskModel.js    indicators, weights, scoring, bands (shared with the ETL)
   useRiskData.js  loads the data, re-blends on weight change, ranks, bands
+  chartTheme.js   shared Recharts colours and cursor tokens
+src/components/
+  TrendChart.jsx      Recharts composite/pillar trajectory with tooltip (lazy)
+  PillarScatter.jsx   Recharts economic-vs-governance scatter (lazy)
+  ProfitCurve.jsx     Recharts duty sensitivity curve (lazy)
+  CompareCharts.jsx   Recharts radar + trade bars for comparison (lazy)
+  ReportTrajectory.jsx print-safe vector risk trajectory
 public/data/
   countries.json  latest values, pillar scores, trajectory, confidence  (230 kB)
   history/<ISO3>  ten-year series per indicator, fetched only when a country
@@ -242,6 +257,8 @@ half-empty map.
   the fill**, so country names stay readable at 75% opacity.
 - The GeoJSON layer is created once and restyled in place. Re-mounting 180
   polygons on every hover, as the first version did, is why it used to stutter.
+- Recharts lives behind React.lazy/Suspense boundaries, so the initial map
+  bundle stays small and the shared chart engine loads only when a chart appears.
 - One layout is mounted at a time, chosen by a media query rather than by
   `hidden lg:block` — otherwise both the desktop panel and the mobile sheet exist
   in the DOM, fetch the same data twice, and hand screen readers two copies of

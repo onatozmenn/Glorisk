@@ -1,12 +1,12 @@
-import { useMemo } from 'react';
+import { Suspense, lazy, useMemo } from 'react';
 
-import PillarScatter from './PillarScatter.jsx';
 import { formatDecimal } from '../lib/format.js';
 import { useI18n } from '../i18n.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog.jsx';
 
 /** Countries whose profiles make the point without any explanation. */
 const HIGHLIGHTED = ['RUS', 'GRC', 'CHN', 'USA'];
+const PillarScatter = lazy(() => import('./PillarScatter.jsx'));
 
 function CorrelationRow({ check }) {
   const { validationLabel, locale } = useI18n();
@@ -51,15 +51,17 @@ export default function FindingsModal({ open, countries, meta, selectedId, onSel
           </section>
 
           <section className="border-y border-border py-4">
-            <PillarScatter
-              countries={countries}
-              highlighted={HIGHLIGHTED}
-              selectedId={selectedId}
-              onSelect={(id) => {
-                onSelect(id);
-                onClose();
-              }}
-            />
+            <Suspense fallback={<div className="h-[300px] w-full sm:h-[400px]" aria-hidden="true" />}>
+              <PillarScatter
+                countries={countries}
+                highlighted={HIGHLIGHTED}
+                selectedId={selectedId}
+                onSelect={(id) => {
+                  onSelect(id);
+                  onClose();
+                }}
+              />
+            </Suspense>
             <p className="mt-2 text-center text-[11px] text-muted-foreground">{copy.findings.scatterNote}</p>
           </section>
 

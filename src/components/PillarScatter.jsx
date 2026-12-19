@@ -1,107 +1,158 @@
 import { useMemo } from 'react';
+import {
+  CartesianGrid,
+  ReferenceLine,
+  ResponsiveContainer,
+  Scatter,
+  ScatterChart,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+
+import { TooltipRow, TooltipShell, TooltipTitle } from './ChartTooltip.jsx';
+import { CHART } from '../lib/chartTheme.js';
+import { useMediaQuery } from '../lib/useMediaQuery.js';
 import { useI18n } from '../i18n.jsx';
 
-const SIZE = { width: 500, height: 440, pad: 52 };
 const TICKS = [0, 25, 50, 75, 100];
 
+function plainAxisLabel(label) {
+  return String(label ?? '').replace(/\s*→\s*$/, '');
+}
+
+function ScatterTooltip({ active, payload }) {
+  const { copy, locale } = useI18n();
+  if (!active || !payload?.length) return null;
+  const point = payload[0]?.payload;
+  if (!point) return null;
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+  return (
+    <TooltipShell>
+      <TooltipTitle>{point.name}</TooltipTitle>
+      <TooltipRow color={CHART.colors.economic} label={copy.country.economic} value={number.format(point.economic)} />
+      <TooltipRow color={CHART.colors.governance} label={copy.country.governance} value={number.format(point.governance)} />
+      {typeof point.composite === 'number' && (
+        <TooltipRow color={point.color} label={copy.country.composite} value={number.format(point.composite)} />
+      )}
+    </TooltipShell>
+  );
+}
+
+function PointShape({ cx, cy, payload, onSelect, showLabels }) {
+  if (cx === null || cx === undefined || cy === null || cy === undefined || !payload) return null;
+  const radius = payload.selected ? 6 : payload.highlighted ? 5 : 3.3;
+  return (
+    <g className="cursor-pointer" onClick={() => onSelect?.(payload.id)}>
+      {payload.selected && (
+        <circle cx={cx} cy={cy} r={radius + 3.5} fill="none" stroke="#ffffff" strokeOpacity={0.28} strokeWidth={1} />
+      )}
+      <circle
+        cx={cx}
+        cy={cy}
+        r={radius}
+        fill={payload.color}
+        fillOpacity={payload.highlighted || payload.selected ? 1 : 0.52}
+        stroke={payload.selected ? '#ffffff' : payload.highlighted ? 'rgba(255,255,255,0.82)' : 'none'}
+        strokeWidth={payload.selected ? 1.8 : 1.25}
+      />
+      {payload.highlighted && showLabels && (
+        <text x={cx + 9} y={cy + 3.5} className="pointer-events-none fill-foreground text-[11px] font-medium">
+          {payload.name}
+        </text>
+      )}
+    </g>
+  );
+}
+
 /**
- * Economic risk against governance risk, one dot per country. The shape of the
- * cloud is the argument: if the two pillars measured the same thing it would be
- * a diagonal line.
+ * Economic risk against governance risk, one dot per country. Recharts powers
+ * the interactive scatter (crosshair-free point tooltip, click to select) while
+ * the shape keeps the minimal palette and highlights the four reference cases.
  */
 export default function PillarScatter({ countries, highlighted = [], selectedId, onSelect }) {
-  const { copy, countryName } = useI18n();
-  const { width, height, pad } = SIZE;
-  const plotted = useMemo(
+  const { copy } = useI18n();
+  const showLabels = useMediaQuery('(min-width: 640px)');
+
+  const data = useMemo(
     () =>
-      countries.filter(
-        (country) => country.economic?.usable && country.governance?.usable && country.band,
-      ),
-    [countries],
+      countries
+        .filter((country) => country.economic?.usable && country.governance?.usable && country.band)
+        .map((country) => ({
+          id: country.id,
+          name: country.name,
+          iso2: country.iso2,
+          economic: Number(country.economic.score.toFixed(1)),
+          governance: Number(country.governance.score.toFixed(1)),
+          composite: country.score === null || country.score === undefined ? null : Number(country.score.toFixed(1)),
+          color: country.band.color,
+          highlighted: highlighted.includes(country.id),
+          selected: country.id === selectedId,
+        })),
+    [countries, highlighted, selectedId],
   );
-
-  const x = (value) => pad + (value / 100) * (width - pad * 2);
-  const y = (value) => height - pad - (value / 100) * (height - pad * 2);
-
-  const labelled = plotted.filter((country) => highlighted.includes(country.id));
 
   return (
     <figure className="m-0">
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="mx-auto block h-auto w-full max-w-[500px]"
+      <div
+        className="h-[300px] w-full sm:h-[400px]"
         role="img"
-        aria-label={copy.scatter.aria(plotted.length)}
+        aria-label={copy.scatter.aria(data.length)}
       >
-        {TICKS.map((tick) => (
-          <g key={tick}>
-            <line x1={x(tick)} y1={pad} x2={x(tick)} y2={height - pad} className="stroke-border" />
-            <line x1={pad} y1={y(tick)} x2={width - pad} y2={y(tick)} className="stroke-border" />
-            <text x={x(tick)} y={height - pad + 17} textAnchor="middle" className="fill-muted-foreground text-[10px]">
-              {tick}
-            </text>
-            <text x={pad - 9} y={y(tick) + 3} textAnchor="end" className="fill-muted-foreground text-[10px]">
-              {tick}
-            </text>
-          </g>
-        ))}
-
-        {plotted.map((country) => {
-          const isHighlighted = highlighted.includes(country.id);
-          const isSelected = country.id === selectedId;
-          const cx = x(country.economic.score);
-          const cy = y(country.governance.score);
-          return (
-            <g key={country.id}>
-              <circle
-                cx={cx}
-                cy={cy}
-                r={isSelected ? 6 : isHighlighted ? 4.8 : 3.2}
-                fill={country.band.color}
-                fillOpacity={isHighlighted || isSelected ? 1 : 0.5}
-                stroke={isSelected ? '#ffffff' : isHighlighted ? 'rgba(255,255,255,0.8)' : 'none'}
-                strokeWidth={isSelected ? 1.75 : 1.25}
-                className="pointer-events-none"
-              />
-              <circle
-                cx={cx}
-                cy={cy}
-                r={10}
-                fill="transparent"
-                pointerEvents="all"
-                className="cursor-pointer"
-                onClick={() => onSelect?.(country.id)}
-              >
-                <title>{copy.scatter.point(countryName(country), Math.round(country.economic.score), Math.round(country.governance.score))}</title>
-              </circle>
-            </g>
-          );
-        })}
-
-        {labelled.map((country) => (
-          <text
-            key={`label-${country.id}`}
-            x={x(country.economic.score) + 9}
-            y={y(country.governance.score) + 3.5}
-            className="pointer-events-none hidden fill-foreground text-[11px] font-medium sm:block"
-          >
-            {countryName(country)}
-          </text>
-        ))}
-
-        <text x={width / 2} y={height - 10} textAnchor="middle" className="fill-muted-foreground text-[10px] uppercase tracking-wider">
-          {copy.scatter.economic}
-        </text>
-        <text
-          x={16}
-          y={height / 2}
-          textAnchor="middle"
-          transform={`rotate(-90 16 ${height / 2})`}
-          className="fill-muted-foreground text-[10px] uppercase tracking-wider"
-        >
-          {copy.scatter.governance}
-        </text>
-      </svg>
+        <ResponsiveContainer width="100%" height="100%">
+          <ScatterChart margin={{ top: 16, right: 24, bottom: 32, left: 0 }}>
+            <CartesianGrid stroke={CHART.grid} strokeDasharray="2 4" />
+            <XAxis
+              type="number"
+              dataKey="economic"
+              name={copy.country.economic}
+              domain={[0, 100]}
+              ticks={TICKS}
+              tickLine={false}
+              axisLine={{ stroke: CHART.grid }}
+              tick={{ fill: CHART.axis, fontSize: 10 }}
+              tickMargin={7}
+              label={{
+                value: copy.scatter.economic,
+                position: 'insideBottom',
+                offset: -20,
+                style: { fill: CHART.axis, fontSize: 10 },
+              }}
+            />
+            <YAxis
+              type="number"
+              dataKey="governance"
+              name={copy.country.governance}
+              domain={[0, 100]}
+              ticks={TICKS}
+              width={38}
+              tickLine={false}
+              axisLine={{ stroke: CHART.grid }}
+              tick={{ fill: CHART.axis, fontSize: 10 }}
+              tickMargin={6}
+              label={{
+                value: plainAxisLabel(copy.scatter.governance),
+                angle: -90,
+                position: 'insideLeft',
+                offset: 8,
+                style: { fill: CHART.axis, fontSize: 10, textAnchor: 'middle' },
+              }}
+            />
+            <ReferenceLine x={50} stroke={CHART.reference} strokeDasharray="2 4" />
+            <ReferenceLine y={50} stroke={CHART.reference} strokeDasharray="2 4" />
+            <Tooltip
+              content={<ScatterTooltip />}
+              cursor={{ strokeDasharray: '3 3', stroke: CHART.reference }}
+              wrapperStyle={{ outline: 'none' }}
+            />
+            <Scatter
+              data={data}
+              isAnimationActive={false}
+              shape={(props) => <PointShape {...props} onSelect={onSelect} showLabels={showLabels} />}
+            />
+          </ScatterChart>
+        </ResponsiveContainer>
+      </div>
     </figure>
   );
 }

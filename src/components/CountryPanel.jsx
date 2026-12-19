@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { GitCompare, X } from 'lucide-react';
 
 import Sparkline from './Sparkline.jsx';
-import TrendChart from './TrendChart.jsx';
 import CountryOutlook from './CountryOutlook.jsx';
 import CountryTrade from './CountryTrade.jsx';
 import RegionalContext from './RegionalContext.jsx';
@@ -11,6 +10,8 @@ import { formatDecimal, formatValue } from '../lib/format.js';
 import { CONFIDENCE_LEVELS, ECONOMIC_INDICATORS, GOVERNANCE_INDICATORS } from '../lib/riskModel.js';
 import { useI18n } from '../i18n.jsx';
 import { Button } from './ui/button.jsx';
+
+const TrendChart = lazy(() => import('./TrendChart.jsx'));
 
 const CONFIDENCE_STYLE = {
   high: 'border-emerald-500/60',
@@ -189,13 +190,15 @@ export default function CountryPanel({
             </div>
             {history && meta?.references && meta?.yearRange ? (
               <div className="max-w-[420px]">
-                <TrendChart
-                  history={history}
-                  references={meta.references}
-                  weights={weights}
-                  fromYear={meta.yearRange[0]}
-                  toYear={meta.yearRange[1]}
-                />
+                <Suspense fallback={<div className="h-[168px] w-full" aria-hidden="true" />}>
+                  <TrendChart
+                    history={history}
+                    references={meta.references}
+                    weights={weights}
+                    fromYear={meta.yearRange[0]}
+                    toYear={meta.yearRange[1]}
+                  />
+                </Suspense>
               </div>
             ) : (
               <div className="h-[132px] max-w-[420px]" aria-hidden="true" />
