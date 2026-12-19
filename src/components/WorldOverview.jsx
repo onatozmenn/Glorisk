@@ -131,6 +131,7 @@ export default function WorldOverview({
                       key={band.id}
                       type="button"
                       aria-pressed={active}
+                      aria-label={`${bandLabel(band)} · ${count} (${share}%)`}
                       onClick={() => onSelectBand?.(active ? 'all' : band.id)}
                       title={`${bandLabel(band)} · ${count} (${share}%)`}
                       className={`flex min-w-0 flex-col gap-1 rounded-md px-1 pb-1 pt-0.5 text-left transition ${

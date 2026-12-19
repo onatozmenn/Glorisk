@@ -217,12 +217,12 @@ export default function App() {
 
       <div className="relative flex min-h-0 flex-1">
         {isDesktop && (
-          <aside className="w-80 shrink-0 border-r border-border bg-background">
+          <aside className="w-72 shrink-0 border-r border-border bg-background xl:w-80">
             <ErrorBoundary>{ranking}</ErrorBoundary>
           </aside>
         )}
 
-        <main className="relative min-w-0 flex-1">
+        <main className="@container relative min-w-0 flex-1">
           <MapView
             geometry={geometry}
             byId={mapById}
@@ -231,7 +231,7 @@ export default function App() {
             basemap={basemap}
             onSelect={selectCountry}
           />
-          <div className="pointer-events-none absolute bottom-4 left-3 z-[900] sm:left-4">
+          <div className="pointer-events-none absolute bottom-4 left-3 right-12 z-[900] sm:left-4 sm:right-14">
             <Legend
               activeBand={urlState.band}
               thresholds={metricView.thresholds}
@@ -281,9 +281,9 @@ export default function App() {
 
         {isDesktop && (
           selected ? (
-            <div className="w-[26rem] shrink-0 border-l border-border">{detail}</div>
+            <div className="w-[21rem] shrink-0 border-l border-border xl:w-[26rem]">{detail}</div>
           ) : isWide ? (
-            <div className="w-[24rem] shrink-0 border-l border-border">
+            <div className="w-[22rem] shrink-0 border-l border-border xl:w-[24rem]">
               <WorldOverview
                 countries={metricView.countries}
                 thresholds={metricView.thresholds}
