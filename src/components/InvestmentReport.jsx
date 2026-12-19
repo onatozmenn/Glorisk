@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Printer, X } from 'lucide-react';
 
 import {
@@ -11,6 +11,12 @@ import {
 import { ECONOMIC_INDICATORS, GOVERNANCE_INDICATORS } from '../lib/riskModel.js';
 import { formatDate, formatValue } from '../lib/format.js';
 import { useI18n } from '../i18n.jsx';
+import { Button } from './ui/button.jsx';
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from './ui/dialog.jsx';
+import { Input } from './ui/input.jsx';
+import { Label } from './ui/label.jsx';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select.jsx';
+import { Slider } from './ui/slider.jsx';
 
 const PAPER = 'mx-auto w-full max-w-3xl bg-white text-neutral-900 print:max-w-none';
 
@@ -112,23 +118,12 @@ function IndicatorTable({ title, definitions, pillar }) {
  */
 export default function InvestmentReport({ open, countries = [], selectedId = null, generatedAt, onClose }) {
   const { copy, countryName, bandLabel, confidence: confidenceText, regionLabel, incomeLabel, indicator, locale } = useI18n();
-  const closeRef = useRef(null);
 
   const firstId = countries[0]?.id ?? '';
   const [origin, setOrigin] = useState(countries.some((country) => country.id === 'TUR') ? 'TUR' : firstId);
   const [sector, setSector] = useState('');
   const [entryMode, setEntryMode] = useState(ENTRY_MODES[0].id);
   const [form, setForm] = useState({ ...DEFAULT_INPUTS });
-
-  useEffect(() => {
-    if (!open) return undefined;
-    closeRef.current?.focus();
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
 
   const target = useMemo(
     () => countries.find((country) => country.id === selectedId) ?? countries.find((country) => country.id === 'USA') ?? countries[0],
@@ -151,6 +146,7 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
 
   const money = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
   const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
+  const countryItems = countries.map((country) => ({ value: country.id, label: countryName(country) }));
   const dutyPercent = Math.round(Number(form.tariff || 0) * 100);
   const targetName = countryName(target);
   const originName = originCountry ? countryName(originCountry) : '';
@@ -165,68 +161,50 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
 
-  const controlClass =
-    'rounded-md border border-white/10 bg-white/[0.03] px-2 py-1 text-xs text-white outline-none focus:border-sky-400/60';
-
   return (
-    <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="report-title"
-        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-neutral-950 shadow-2xl"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <header className="flex flex-wrap items-center gap-2 border-b border-white/10 px-5 py-3">
-          <h2 id="report-title" className="mr-auto text-lg font-semibold text-white">
-            {copy.report.title}
-          </h2>
-          <label className="sr-only" htmlFor="report-origin">{copy.report.origin}</label>
-          <select id="report-origin" value={origin} onChange={(event) => setOrigin(event.target.value)} className={controlClass}>
-            {countries.map((country) => (
-              <option key={country.id} value={country.id}>{countryName(country)}</option>
-            ))}
-          </select>
-          <input
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent showCloseButton={false} className="flex max-h-[92vh] w-full max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+        <DialogHeader className="flex flex-row flex-wrap items-center gap-2 border-b border-border px-5 py-3">
+          <DialogTitle className="mr-auto text-lg font-semibold">{copy.report.title}</DialogTitle>
+          <Select value={origin} onValueChange={setOrigin} items={countryItems}>
+            <SelectTrigger className="w-44" aria-label={copy.report.origin}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {countryItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Input
             type="text"
             value={sector}
             onChange={(event) => setSector(event.target.value)}
             placeholder={copy.simulator.sectorPlaceholder}
             aria-label={copy.report.sectorLabel}
-            className={`${controlClass} w-40`}
+            className="w-40"
           />
-          <div className="flex items-center gap-2 rounded-md border border-white/10 px-2 py-1">
-            <label htmlFor="report-duty" className="text-[10px] uppercase tracking-wider text-neutral-500">{copy.report.duty}</label>
-            <input
+          <div className="flex items-center gap-2">
+            <Label htmlFor="report-duty" className="text-[10px] uppercase tracking-wider text-muted-foreground">{copy.report.duty}</Label>
+            <Slider
               id="report-duty"
-              type="range"
+              value={[dutyPercent]}
+              onValueChange={(next) => setForm((previous) => ({ ...previous, tariff: (Array.isArray(next) ? next[0] : next) / 100 }))}
               min={0}
               max={100}
               step={1}
-              value={dutyPercent}
-              onChange={(event) => setForm((previous) => ({ ...previous, tariff: Number(event.target.value) / 100 }))}
-              className="h-1 w-24 cursor-pointer appearance-none rounded-full bg-gradient-to-r from-emerald-500 via-amber-500 to-rose-500"
+              aria-label={copy.report.duty}
+              className="w-24 [&_[data-slot=slider-range]]:bg-gradient-to-r [&_[data-slot=slider-range]]:from-emerald-500 [&_[data-slot=slider-range]]:via-amber-500 [&_[data-slot=slider-range]]:to-rose-500"
             />
-            <span className="w-8 font-mono text-xs text-neutral-300">{dutyPercent}%</span>
+            <span className="w-8 font-mono text-xs text-foreground/80">{dutyPercent}%</span>
           </div>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            title={copy.report.printHint}
-            className="flex items-center gap-1.5 rounded-lg bg-sky-500/15 px-2.5 py-1.5 text-xs font-medium text-sky-300 transition hover:bg-sky-500/25"
-          >
-            <Printer size={14} /> {copy.report.print}
-          </button>
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            aria-label={copy.report.close}
-            className="rounded-full p-1.5 text-neutral-400 transition hover:bg-white/10 hover:text-white"
-          >
-            <X size={18} />
-          </button>
-        </header>
+          <Button variant="secondary" size="sm" onClick={() => window.print()} title={copy.report.printHint}>
+            <Printer /> {copy.report.print}
+          </Button>
+          <DialogClose render={<Button variant="ghost" size="icon-sm" aria-label={copy.report.close} />}>
+            <X />
+          </DialogClose>
+        </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto bg-neutral-900 p-4 print:overflow-visible print:bg-white print:p-0">
           <article id="report-paper" className={PAPER}>
@@ -416,7 +394,7 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
             </Section>
           </article>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
