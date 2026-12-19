@@ -291,7 +291,10 @@ publishing a half-empty map.
   the source library. Dialogs replace rather than push history, so Back leaves
   the site instead of reopening a panel.
 - `Ctrl`/`Cmd` + `K` or `/` opens a command palette; prefix matches rank above
-  substring matches, so "turk" finds Türkiye before Turkmenistan.
+  substring matches, so "turk" finds Türkiye before Turkmenistan. The input is
+  an ARIA combobox wired to the listbox with `aria-activedescendant`, options
+  stay out of the tab order, and a polite live region announces the match count
+  and empty state.
 - The choropleth sits on Esri's dark-gray canvas basemap with place labels in a **pane above
   the fill**, so country names stay readable at 75% opacity. Microstate markers
   use a separate SVG renderer in their own pane so they stay clickable above
@@ -303,6 +306,10 @@ publishing a half-empty map.
   polygons on every hover, as the first version did, is why it used to stutter.
 - Recharts lives behind React.lazy/Suspense boundaries, so the initial map
   bundle stays small and the shared chart engine loads only when a chart appears.
+  The country panel, search palette, findings, method/sources, simulator,
+  comparison and investment report are also lazy chunks with lightweight
+  loading states; the entry bundle is ~647 kB (~211 kB gzip) instead of 761 kB
+  (~242 kB gzip), and nothing beyond the map shell is fetched on first paint.
 - One layout is mounted at a time, chosen by a media query rather than by
   `hidden lg:block` — otherwise both the desktop panel and the mobile sheet exist
   in the DOM, fetch the same data twice, and hand screen readers two copies of

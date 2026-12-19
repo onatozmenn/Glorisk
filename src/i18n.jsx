@@ -118,6 +118,7 @@ export const COPY = {
     search: {
       dialog: 'Search countries', placeholder: 'Search a country…', input: 'Search a country', close: 'Close search',
       results: 'Search results', empty: (query) => `No country matches “${query}”.`, navigate: 'navigate', select: 'select', closeShort: 'close',
+      resultsCount: (count) => `${count} ${count === 1 ? 'match' : 'matches'}`,
     },
     country: {
       detail: (name) => `${name} risk detail`, close: 'Close country detail', openReport: 'Open investment report', composite: 'Composite risk', noData: 'No data',
@@ -621,6 +622,7 @@ export const COPY = {
     search: {
       dialog: 'Ülke ara', placeholder: 'Bir ülke ara…', input: 'Bir ülke ara', close: 'Aramayı kapat',
       results: 'Arama sonuçları', empty: (query) => `“${query}” ile eşleşen ülke yok.`, navigate: 'gezin', select: 'seç', closeShort: 'kapat',
+      resultsCount: (count) => `${count} eşleşme`,
     },
     country: {
       detail: (name) => `${name} risk ayrıntısı`, close: 'Ülke ayrıntısını kapat', openReport: 'Yatırım raporunu aç', composite: 'Bileşik risk', noData: 'Veri yok',
