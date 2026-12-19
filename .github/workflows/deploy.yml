@@ -27,12 +27,6 @@ jobs:
       - uses: actions/configure-pages@v5
       - run: npm ci
       - run: npm run build
-        env:
-          # Configured in Settings > Secrets and variables > Actions > Variables.
-          # Unset variables are empty strings, which the app treats as "not configured".
-          VITE_CHECKOUT_REPORT: ${{ vars.VITE_CHECKOUT_REPORT }}
-          VITE_CHECKOUT_INSTITUTIONAL: ${{ vars.VITE_CHECKOUT_INSTITUTIONAL }}
-          VITE_CONTACT_EMAIL: ${{ vars.VITE_CONTACT_EMAIL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

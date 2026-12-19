@@ -307,35 +307,6 @@ const COPY = {
         'EU conventional (erga omnes / MFN) rates only. These are not Türkiye-origin preferential rates under the EU–Türkiye Customs Union; anti-dumping and countervailing duties, tariff quotas, suspensions and entry-price or seasonal conditions are not applied. Footnote conditions appear as notes. Verify the applicable rate in Access2Markets / TARIC.',
       lookup: 'Verify in Access2Markets ↗',
     },
-    pricing: {
-      short: 'Pricing',
-      title: 'Pricing',
-      free: 'Free',
-      custom: 'Custom',
-      openMap: 'Open the map',
-      buy: 'Buy the report',
-      contact: 'Contact',
-      checkoutUnavailable: 'Checkout is not configured yet.',
-      contactUnavailable: 'Contact details are not configured yet.',
-      note: 'The map stays free. Reports are generated in your browser from the same open data — no card details ever touch this site.',
-      plans: {
-        map: {
-          name: 'Risk map',
-          tagline: 'The whole world, scored.',
-          features: ['210 countries', 'Economic & governance pillars', 'Methodology & findings'],
-        },
-        report: {
-          name: 'Investment report',
-          tagline: 'One country, one company, one decision.',
-          features: ['8-section PDF', 'HS-code duty lookup', 'Profit, ROI, payback, scenarios'],
-        },
-        institutional: {
-          name: 'Institutional',
-          tagline: 'Reports for every market your firm enters.',
-          features: ['Company-specific reports', 'Multiple corridors', 'Direct support'],
-        },
-      },
-    },
   },
   tr: {
     app: {
@@ -581,35 +552,6 @@ const COPY = {
       euCaveat:
         'Yalnızca AB’nin geleneksel (erga omnes / MFN) gümrük oranlarıdır. AB–Türkiye Gümrük Birliği kapsamındaki Türkiye menşeli tercihli oranlar değildir; dampinge karşı ve dengeleyici vergiler, tarife kotaları, askıya alma ile giriş fiyatı veya mevsimsel koşullar uygulanmaz. Dipnot koşulları not olarak gösterilir. Geçerli oranı Access2Markets / TARIC üzerinden doğrulayın.',
       lookup: 'Access2Markets’te doğrula ↗',
-    },
-    pricing: {
-      short: 'Fiyatlandırma',
-      title: 'Fiyatlandırma',
-      free: 'Ücretsiz',
-      custom: 'Teklif',
-      openMap: 'Haritayı aç',
-      buy: 'Raporu satın al',
-      contact: 'İletişime geç',
-      checkoutUnavailable: 'Ödeme bağlantısı henüz yapılandırılmadı.',
-      contactUnavailable: 'İletişim bilgisi henüz yapılandırılmadı.',
-      note: 'Harita ücretsiz kalır. Raporlar aynı açık veriden tarayıcınızda üretilir — kart bilgileri bu siteye asla girmez.',
-      plans: {
-        map: {
-          name: 'Risk haritası',
-          tagline: 'Tüm dünya, puanlanmış.',
-          features: ['210 ülke', 'Ekonomi ve yönetişim sütunları', 'Metodoloji ve bulgular'],
-        },
-        report: {
-          name: 'Yatırım raporu',
-          tagline: 'Tek ülke, tek şirket, tek karar.',
-          features: ['8 bölümlük PDF', 'HS kodu gümrük sorgusu', 'Kâr, yatırım getirisi, geri ödeme, senaryolar'],
-        },
-        institutional: {
-          name: 'Kurumsal',
-          tagline: 'Şirketinizin girdiği her pazar için rapor.',
-          features: ['Şirkete özel raporlar', 'Birden çok koridor', 'Doğrudan destek'],
-        },
-      },
     },
   },
 };

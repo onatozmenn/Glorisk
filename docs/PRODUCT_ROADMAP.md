@@ -52,14 +52,10 @@ WTO (trade policy and tariffs) · UN Comtrade (bilateral volumes) · USITC
 (macro, already wired) · IMF (forecasts) · national tax institutions (current
 rules).
 
-## Deliverables and pricing to test
+## Deliverables to test
 
-- General risk map: **free**.
-- Single investment report: **$29**.
-- Institutional/per-company report: custom.
-
-Payment needs a backend; the app is static today. Until then, the report is
-generated in the browser and exported through print-to-PDF.
+- General risk map: free.
+- Single investment report: generated in the browser and exported through print-to-PDF.
 
 ## Competitive landscape
 
@@ -85,8 +81,8 @@ tariff entry without them.
 state-level indicators (competitor counts, demand proxies) with documented
 sources.
 
-**Phase 4** - accounts, payment and server-side report generation; the AI
-interpretation layer, kept strictly on top of verified data.
+**Phase 4** - server-side report generation; the AI interpretation layer,
+kept strictly on top of verified data.
 
 **Phase 5** - institutional plans: company-specific reports, saved scenarios,
 team access.
@@ -98,7 +94,7 @@ team access.
 - Licensing and update cadence of each tariff source.
 - State-level data: which sources are credible and free, and how much of the
   product depends on them?
-- Backend or no backend: how far can the static architecture carry the paid
-  report before a server is unavoidable?
+- Backend or no backend: how far can the static architecture carry the report
+  before a server is unavoidable?
 - Legal framing: the existing "not an investment advisory" limitation
-  probably needs review once reports are sold.
+  probably needs review before reports are shared externally.
