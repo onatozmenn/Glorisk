@@ -88,6 +88,7 @@ export const COPY = {
       metricLabel: 'Map layer', metrics: { composite: 'Composite', economic: 'Economic', governance: 'Governance' },
       resetView: 'Reset map to world view', centerSelected: 'Center on selected country',
       centerSelectedHint: 'Select a country on the map or in the list first',
+      markerAria: (name, meta) => `${name}, ${meta}. Press Enter or Space to select.`,
     },
     overview: {
       title: 'World overview',
@@ -600,6 +601,7 @@ export const COPY = {
       metricLabel: 'Harita katmanı', metrics: { composite: 'Bileşik', economic: 'Ekonomi', governance: 'Yönetişim' },
       resetView: 'Haritayı dünya görünümüne döndür', centerSelected: 'Seçili ülkeye ortala',
       centerSelectedHint: 'Önce haritadan veya listeden bir ülke seçin',
+      markerAria: (name, meta) => `${name}, ${meta}. Seçmek için Enter veya Boşluk tuşuna basın.`,
     },
     overview: {
       title: 'Dünya görünümü',

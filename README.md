@@ -91,9 +91,13 @@ Nominatim. That takes map coverage from 171 to **210 of 210 scored countries**;
 validity on every run. Markers that would collide at low zoom are fanned apart
 in screen space with hairline leaders back to their true coordinates, then
 settle onto their exact positions as the map zooms in, so every microstate stays
-individually hoverable and clickable on the world view. Hovering a country shows
-its name, score, rank and band; two compact controls at the top right center the
-selected country and reset the view to the world. On mobile the focus flight
+individually hoverable and clickable on the world view. Every microstate SVG
+marker is also a keyboard target: it sits in the tab order with
+`tabindex="0"`, `role="button"` and a localized `aria-label`, shows a
+high-contrast focus ring, opens its tooltip on focus (`aria-describedby` wired
+to the Leaflet tooltip), and selects the country with Enter or Space. Hovering
+a country shows its name, score, rank and band; two compact controls at the top
+right center the selected country and reset the view to the world. On mobile the focus flight
 uses asymmetric bottom padding equal to the measured 68dvh detail sheet
 (ResizeObserver on the rendered panel, re-applied on rotation), so the selected
 polygon or microstate is centred in the visible strip above the panel instead
