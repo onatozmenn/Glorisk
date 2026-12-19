@@ -33,6 +33,64 @@ export function isMarkerInViewport(marker, bounds, zoom, { margin = 4, bottomIns
   );
 }
 
+/** Shared tab-order rule for selectable map features (polygons and markers). */
+export function isFeatureTabbable({
+  inViewport = false,
+  selected = false,
+  focused = false,
+  moving = false,
+} = {}) {
+  if (selected && focused) return true;
+  if (moving) return false;
+  return Boolean(inViewport);
+}
+
+/**
+ * True when a geographic feature's bounding box intersects the current map
+ * pixel bounds minus an optional margin and the mobile detail sheet inset.
+ * Large polygons that only partially enter the viewport still count as visible.
+ */
+export function isPolygonInViewport(
+  geographicBounds,
+  bounds,
+  zoom,
+  { margin = 0, bottomInset = 0 } = {},
+) {
+  if (!geographicBounds || !bounds) return false;
+  const { north, south, west, east } = geographicBounds;
+  if (![north, south, west, east].every(Number.isFinite)) return false;
+  const nw = projectToPixel(north, west, zoom);
+  const se = projectToPixel(south, east, zoom);
+  const minX = Math.min(nw.x, se.x);
+  const maxX = Math.max(nw.x, se.x);
+  const minY = Math.min(nw.y, se.y);
+  const maxY = Math.max(nw.y, se.y);
+  const viewMaxY = bounds.maxY - (bottomInset > 0 ? bottomInset : 0);
+  return (
+    maxX >= bounds.minX + margin &&
+    minX <= bounds.maxX - margin &&
+    maxY >= bounds.minY + margin &&
+    minY <= viewMaxY - margin
+  );
+}
+
+/**
+ * Intersection check for rendered SVG path client rects (dimensions + map
+ * container rect, optionally above the mobile detail sheet inset). Zero-size
+ * paths are treated as not visible.
+ */
+export function isClientRectInViewport(rect, viewport, { margin = 0, bottomInset = 0 } = {}) {
+  if (!rect || !viewport) return false;
+  if (!(rect.width > 0) || !(rect.height > 0)) return false;
+  const viewBottom = viewport.bottom - (bottomInset > 0 ? bottomInset : 0);
+  return (
+    rect.right >= viewport.left + margin &&
+    rect.left <= viewport.right - margin &&
+    rect.bottom >= viewport.top + margin &&
+    rect.top <= viewBottom - margin
+  );
+}
+
 /**
  * Whether a microstate marker belongs in the keyboard tab order. In-viewport
  * markers always do at rest. An offscreen marker only stays tabbable while it
@@ -47,9 +105,12 @@ export function isMarkerTabbable(
   zoom,
   { margin = 4, bottomInset = 0, selected = false, focused = false, moving = false } = {},
 ) {
-  if (selected && focused) return true;
-  if (moving) return false;
-  return isMarkerInViewport(marker, bounds, zoom, { margin, bottomInset });
+  return isFeatureTabbable({
+    inViewport: isMarkerInViewport(marker, bounds, zoom, { margin, bottomInset }),
+    selected,
+    focused,
+    moving,
+  });
 }
 
 /** Countries not drawn as polygons that can still be placed from coordinates. */

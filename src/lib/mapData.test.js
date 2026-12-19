@@ -7,8 +7,11 @@ import {
   MARKER_MIN_GAP,
   escapeHtml,
   hasCoordinates,
+  isClientRectInViewport,
+  isFeatureTabbable,
   isMarkerInViewport,
   isMarkerTabbable,
+  isPolygonInViewport,
   layoutMarkerPositions,
   mapTooltipHtml,
   missingPolygonMarkers,
@@ -112,6 +115,51 @@ describe('mapData', () => {
     expect(isMarkerTabbable(inside, bounds, 2, { moving: true })).toBe(false);
     expect(isMarkerTabbable(inside, bounds, 2, { moving: true, selected: true, focused: true })).toBe(true);
     expect(isMarkerTabbable(outside, bounds, 2, { moving: true, selected: true, focused: false })).toBe(false);
+  });
+
+  it('checks polygon bounds against the viewport, sheet inset and moving state', () => {
+    const bounds = { minX: 100, minY: 100, maxX: 400, maxY: 500 };
+    const geoBounds = (westPx, northPy, eastPx, southPy) => {
+      const nw = unprojectFromPixel(westPx, northPy, 2);
+      const se = unprojectFromPixel(eastPx, southPy, 2);
+      return { north: nw.latitude, south: se.latitude, west: nw.longitude, east: se.longitude };
+    };
+    expect(isPolygonInViewport(geoBounds(150, 150, 250, 200), bounds, 2)).toBe(true);
+    // Partially visible polygons still count.
+    expect(isPolygonInViewport(geoBounds(350, 150, 450, 200), bounds, 2)).toBe(true);
+    expect(isPolygonInViewport(geoBounds(450, 150, 550, 200), bounds, 2)).toBe(false);
+    expect(isPolygonInViewport(geoBounds(0, 150, 50, 200), bounds, 2)).toBe(false);
+    expect(isPolygonInViewport(geoBounds(150, 0, 250, 50), bounds, 2)).toBe(false);
+    // Behind the mobile sheet only when its inset covers the polygon.
+    expect(isPolygonInViewport(geoBounds(150, 450, 250, 480), bounds, 2)).toBe(true);
+    expect(isPolygonInViewport(geoBounds(150, 450, 250, 480), bounds, 2, { bottomInset: 250 })).toBe(false);
+    expect(isPolygonInViewport(geoBounds(150, 250, 250, 350), bounds, 2, { bottomInset: 100 })).toBe(true);
+    expect(isPolygonInViewport(null, bounds, 2)).toBe(false);
+    expect(isPolygonInViewport(geoBounds(150, 150, 250, 200), null, 2)).toBe(false);
+
+    expect(isFeatureTabbable({ inViewport: true })).toBe(true);
+    expect(isFeatureTabbable({ inViewport: false })).toBe(false);
+    expect(isFeatureTabbable({ inViewport: true, moving: true })).toBe(false);
+    expect(isFeatureTabbable({ inViewport: false, selected: true, focused: true })).toBe(true);
+    expect(isFeatureTabbable({ inViewport: false, selected: true, focused: true, moving: true })).toBe(true);
+    expect(isFeatureTabbable({ inViewport: false, selected: true, focused: false })).toBe(false);
+
+    const viewport = { left: 0, right: 390, top: 48, bottom: 844 };
+    const rect = (left, top, width, height) => ({
+      left,
+      top,
+      right: left + width,
+      bottom: top + height,
+      width,
+      height,
+    });
+    expect(isClientRectInViewport(rect(100, 100, 50, 40), viewport)).toBe(true);
+    expect(isClientRectInViewport(rect(100, 100, 0, 0), viewport)).toBe(false);
+    expect(isClientRectInViewport(rect(400, 100, 50, 40), viewport)).toBe(false);
+    expect(isClientRectInViewport(rect(100, 600, 50, 40), viewport, { bottomInset: 300 })).toBe(false);
+    expect(isClientRectInViewport(rect(100, 200, 50, 40), viewport, { bottomInset: 300 })).toBe(true);
+    expect(isClientRectInViewport(null, viewport)).toBe(false);
+    expect(isClientRectInViewport(rect(100, 100, 50, 40), null)).toBe(false);
   });
 
   it('spreads colliding markers apart at world zoom and keeps true anchors', () => {
