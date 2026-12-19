@@ -109,13 +109,16 @@ waiting for `moveend`. The viewport/resize wiring and marker focus/tooltip/
 activation-key attributes are covered by unit tests
 (`src/lib/mapViewport.test.js`, `src/lib/markerA11y.test.js`). Hovering a
 country shows its name, score, rank and band; two compact controls at the top
-right center the selected country and reset the view to the world. On mobile the focus
-flight uses asymmetric bottom padding equal to the measured 68dvh detail sheet
-(ResizeObserver on the rendered panel, re-applied on rotation), so the selected
-polygon or microstate is centred in the visible strip above the panel instead
-of behind it; the country and hydro label layout is clamped to the same visible
-strip, so nothing is rendered behind the sheet and hidden boxes never consume
-collision slots.
+right center the selected country and reset the view to the world. On mobile
+the focus flight uses asymmetric bottom padding equal to the measured 68dvh
+detail sheet (ResizeObserver on the rendered panel, re-applied on rotation), so
+the selected polygon or microstate is centred in the visible strip above the
+panel instead of behind it; the country and hydro label layout is clamped to
+the same visible strip, so nothing is rendered behind the sheet and hidden
+boxes never consume collision slots. With `prefers-reduced-motion: reduce`,
+focus and reset jump immediately using Leaflet's `animate: false` (a duration
+of 0 would fall back to the default animation;
+`src/lib/mapMotion.test.js` covers the motion options).
 
 In Turkish the English Esri reference-label tiles are replaced with a
 collision-aware layer of **Turkish country labels** generated from the same

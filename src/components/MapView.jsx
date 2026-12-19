@@ -5,6 +5,10 @@ import { Globe2, LocateFixed } from 'lucide-react';
 
 import { useI18n } from '../i18n.jsx';
 import {
+  motionOptions,
+  prefersReducedMotion,
+} from '../lib/mapMotion.js';
+import {
   escapeHtml,
   hasCoordinates,
   isMarkerTabbable,
@@ -53,9 +57,6 @@ const BASEMAPS = {
 const WORLD_CENTER = [25, 10];
 const WORLD_ZOOM = 2;
 const NO_DATA_COLOR = '#3f3f46';
-
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function computePolygonStyle(iso3, { byId, selectedId, bandFilter }) {
   const country = byId.get(iso3);
@@ -450,7 +451,7 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
     const map = mapRef.current;
     if (!map || !iso3) return false;
     const covered = inset > 0;
-    const duration = prefersReducedMotion() ? 0 : 1.1;
+    const flight = motionOptions({ reducedMotion: prefersReducedMotion(), duration: 1.1 });
     // When the mobile sheet covers the lower 68% of the map, asymmetric
     // padding makes Leaflet centre the target in the visible strip above it.
     const paddingTopLeft = [covered ? 28 : 60, covered ? 32 : 60];
@@ -460,7 +461,12 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
       if (layer.feature?.id === iso3 && typeof layer.getBounds === 'function') bounds = layer.getBounds();
     });
     if (bounds?.isValid?.()) {
-      map.flyToBounds(bounds, { paddingTopLeft, paddingBottomRight, maxZoom: 5, duration });
+      map.flyToBounds(bounds, {
+        paddingTopLeft,
+        paddingBottomRight,
+        maxZoom: 5,
+        ...flight,
+      });
       return true;
     }
     // Microstates have no polygon: fly to their World Bank / OSM coordinates.
@@ -471,7 +477,7 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
         paddingTopLeft,
         paddingBottomRight,
         maxZoom: Math.max(map.getZoom(), 4),
-        duration,
+        ...flight,
       });
       return true;
     }
@@ -526,7 +532,11 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
   const resetView = () => {
     const map = mapRef.current;
     if (!map) return;
-    map.flyTo(WORLD_CENTER, WORLD_ZOOM, { duration: prefersReducedMotion() ? 0 : 0.8 });
+    map.flyTo(
+      WORLD_CENTER,
+      WORLD_ZOOM,
+      motionOptions({ reducedMotion: prefersReducedMotion(), duration: 0.8 }),
+    );
   };
 
   const localizedDarkBase = language === 'tr' && basemap === 'dark';
