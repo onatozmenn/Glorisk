@@ -10,6 +10,7 @@ import MapView from './components/MapView.jsx';
 import MethodologyModal from './components/MethodologyModal.jsx';
 import RankingPanel from './components/RankingPanel.jsx';
 import SearchPalette from './components/SearchPalette.jsx';
+import SimulatorModal from './components/SimulatorModal.jsx';
 import WeightControl from './components/WeightControl.jsx';
 import { useRiskData } from './lib/useRiskData.js';
 import { useUrlState } from './lib/useUrlState.js';
@@ -55,6 +56,7 @@ export default function App() {
 
   const methodologyOpen = urlState.view === 'method';
   const findingsOpen = urlState.view === 'findings';
+  const simulatorOpen = urlState.view === 'simulator';
   // Addressable so a view can be linked, but replaced rather than pushed: Back
   // should leave the site, not reopen a dialog.
   const openView = useCallback((view) => setUrlState({ view }, { replace: true }), [setUrlState]);
@@ -84,14 +86,14 @@ export default function App() {
       if ((event.key === 'k' && (event.metaKey || event.ctrlKey)) || (event.key === '/' && !typing)) {
         event.preventDefault();
         setSearchOpen(true);
-      } else if (event.key === 'Escape' && !searchOpen && !methodologyOpen && !findingsOpen) {
+      } else if (event.key === 'Escape' && !searchOpen && !methodologyOpen && !findingsOpen && !simulatorOpen) {
         if (rankingOpen) setRankingOpen(false);
         else if (urlState.countryId) clearSelection();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen, methodologyOpen, findingsOpen, rankingOpen, urlState.countryId, clearSelection]);
+  }, [searchOpen, methodologyOpen, findingsOpen, simulatorOpen, rankingOpen, urlState.countryId, clearSelection]);
 
   if (status === 'loading') return <LoadingScreen />;
   if (status === 'error') return <ErrorScreen error={error} />;
@@ -143,6 +145,13 @@ export default function App() {
             className="rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-neutral-300 transition hover:border-white/25 hover:bg-white/5 hover:text-white"
           >
             {copy.app.findings}
+          </button>
+          <button
+            type="button"
+            onClick={() => openView('simulator')}
+            className="rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-neutral-300 transition hover:border-white/25 hover:bg-white/5 hover:text-white"
+          >
+            {copy.simulator.short}
           </button>
           <button
             type="button"
@@ -244,6 +253,13 @@ export default function App() {
         meta={meta}
         selectedId={urlState.countryId}
         onSelect={selectCountry}
+        onClose={closeView}
+      />
+      <SimulatorModal
+        key={urlState.countryId ?? 'none'}
+        open={simulatorOpen}
+        countries={countries}
+        defaultTargetId={urlState.countryId}
         onClose={closeView}
       />
 
