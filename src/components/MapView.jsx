@@ -7,6 +7,7 @@ import { useI18n } from '../i18n.jsx';
 import {
   escapeHtml,
   hasCoordinates,
+  isMarkerInViewport,
   layoutMarkerPositions,
   mapTooltipHtml,
   mapTooltipText,
@@ -247,6 +248,7 @@ function MicrostateMarker({
   tooltipText,
   ariaLabel,
   selected,
+  tabbable,
   renderer,
   onSelect,
   onHover,
@@ -258,7 +260,10 @@ function MicrostateMarker({
     const layer = markerRef.current;
     const element = layer?.getElement?.();
     if (!element) return undefined;
-    element.setAttribute('tabindex', '0');
+    if (!tabbable && document.activeElement === element) element.blur();
+    element.setAttribute('tabindex', tabbable ? '0' : '-1');
+    if (tabbable) element.removeAttribute('aria-hidden');
+    else element.setAttribute('aria-hidden', 'true');
     element.setAttribute('role', 'button');
     element.setAttribute('aria-label', ariaLabel);
     if (selected) element.setAttribute('aria-current', 'true');
@@ -286,13 +291,14 @@ function MicrostateMarker({
       element.removeEventListener('blur', handleBlur);
       element.removeEventListener('keydown', handleKeyDown);
     };
-  }, [id, ariaLabel, selected, onSelect, onHover, onLeave]);
+  }, [id, ariaLabel, selected, tabbable, onSelect, onHover, onLeave]);
 
   return (
     <CircleMarker
       ref={markerRef}
       center={center}
       radius={radius}
+      className={`microstate-marker microstate-${id}`}
       pathOptions={pathOptions}
       pane="microstates"
       renderer={renderer}
@@ -317,10 +323,16 @@ function MicrostateMarker({
  * real positions. SVG is used in its own pane (not the shared canvas) so each
  * marker, and not an empty canvas above the choropleth, receives pointer events.
  */
-function MicrostateMarkers({ markers, byId, selectedId, bandFilter, onSelect, renderer }) {
+function MicrostateMarkers({ markers, byId, selectedId, bandFilter, bottomInset = 0, onSelect, renderer }) {
   const { copy, countryName, bandLabel } = useI18n();
   const map = useMap();
-  const [zoom, setZoom] = useState(() => map.getZoom());
+  const [view, setView] = useState(() => {
+    const pixel = map.getPixelBounds();
+    return {
+      zoom: map.getZoom(),
+      bounds: { minX: pixel.min.x, minY: pixel.min.y, maxX: pixel.max.x, maxY: pixel.max.y },
+    };
+  });
   const [hoveredId, setHoveredId] = useState(null);
   const handleHover = useCallback((id) => setHoveredId(id), []);
   const handleLeave = useCallback(
@@ -329,17 +341,26 @@ function MicrostateMarkers({ markers, byId, selectedId, bandFilter, onSelect, re
   );
 
   useEffect(() => {
+    const update = () => {
+      const pixel = map.getPixelBounds();
+      setView({
+        zoom: map.getZoom(),
+        bounds: { minX: pixel.min.x, minY: pixel.min.y, maxX: pixel.max.x, maxY: pixel.max.y },
+      });
+    };
     const onZoomEnd = () => {
-      setZoom(map.getZoom());
+      update();
       setHoveredId(null);
     };
     map.on('zoomend', onZoomEnd);
+    map.on('moveend', update);
     return () => {
       map.off('zoomend', onZoomEnd);
+      map.off('moveend', update);
     };
   }, [map]);
 
-  const layout = useMemo(() => layoutMarkerPositions(markers, zoom), [markers, zoom]);
+  const layout = useMemo(() => layoutMarkerPositions(markers, view.zoom), [markers, view.zoom]);
 
   return (
     <>
@@ -356,7 +377,11 @@ function MicrostateMarkers({ markers, byId, selectedId, bandFilter, onSelect, re
         if (!country) return null;
         const hovered = hoveredId === position.id;
         const { radius, ...pathOptions } = computeMarkerStyle(position.id, { byId, selectedId, bandFilter }, hovered);
-        pathOptions.className = `microstate-marker microstate-${position.id}`;
+        const selected = selectedId === position.id;
+        // Offscreen markers (and markers behind the mobile detail sheet) leave
+        // the tab order and are hidden from assistive tech until panned in.
+        // The selected marker stays tabbable so keyboard selection keeps focus.
+        const tabbable = selected || isMarkerInViewport(position, view.bounds, view.zoom, { margin: 4, bottomInset });
         const tooltipText = mapTooltipText(country, null, {
           countryName,
           bandLabel,
@@ -371,7 +396,8 @@ function MicrostateMarkers({ markers, byId, selectedId, bandFilter, onSelect, re
             pathOptions={pathOptions}
             tooltipText={tooltipText}
             ariaLabel={copy.map.markerAria(tooltipText.name, tooltipText.meta)}
-            selected={selectedId === position.id}
+            selected={selected}
+            tabbable={tabbable}
             renderer={renderer}
             onSelect={onSelect}
             onHover={handleHover}
@@ -569,6 +595,7 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
             byId={byId}
             selectedId={selectedId}
             bandFilter={bandFilter}
+            bottomInset={bottomInset}
             onSelect={onSelect}
             renderer={markerRenderer}
           />

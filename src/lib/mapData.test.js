@@ -7,10 +7,12 @@ import {
   MARKER_MIN_GAP,
   escapeHtml,
   hasCoordinates,
+  isMarkerInViewport,
   layoutMarkerPositions,
   mapTooltipHtml,
   missingPolygonMarkers,
   projectToPixel,
+  unprojectFromPixel,
 } from './mapData.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -72,6 +74,20 @@ describe('mapData', () => {
     );
     expect(html).toBe('<strong>Taiwan</strong><span>No data</span>');
     expect(escapeHtml('<script>')).toBe('&lt;script&gt;');
+  });
+
+  it('keeps only viewport-visible markers inside the keyboard tab-order bounds', () => {
+    const bounds = { minX: 100, minY: 100, maxX: 400, maxY: 500 };
+    const pixelMarker = (x, y) => unprojectFromPixel(x, y, 2);
+    expect(isMarkerInViewport(pixelMarker(250, 200), bounds, 2)).toBe(true);
+    expect(isMarkerInViewport(pixelMarker(250, 480), bounds, 2)).toBe(true);
+    expect(isMarkerInViewport(pixelMarker(250, 480), bounds, 2, { bottomInset: 200 })).toBe(false);
+    expect(isMarkerInViewport(pixelMarker(250, 300), bounds, 2, { bottomInset: 150 })).toBe(true);
+    expect(isMarkerInViewport(pixelMarker(50, 200), bounds, 2)).toBe(false);
+    expect(isMarkerInViewport(pixelMarker(250, 80), bounds, 2)).toBe(false);
+    expect(isMarkerInViewport(pixelMarker(102, 200), bounds, 2)).toBe(false);
+    expect(isMarkerInViewport(null, bounds, 2)).toBe(false);
+    expect(isMarkerInViewport(pixelMarker(250, 200), null, 2)).toBe(false);
   });
 
   it('spreads colliding markers apart at world zoom and keeps true anchors', () => {

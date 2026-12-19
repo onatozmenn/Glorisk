@@ -16,6 +16,23 @@ export function hasCoordinates(country) {
   return latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
 }
 
+/**
+ * True when a marker's centre sits inside the current map pixel bounds minus
+ * a small margin. `bottomInset` excludes the strip covered by the mobile
+ * detail sheet so hidden markers leave the tab order too.
+ */
+export function isMarkerInViewport(marker, bounds, zoom, { margin = 4, bottomInset = 0 } = {}) {
+  if (!marker || !bounds) return false;
+  const { x, y } = projectToPixel(marker.latitude, marker.longitude, zoom);
+  const maxY = bounds.maxY - (bottomInset > 0 ? bottomInset : 0);
+  return (
+    x >= bounds.minX + margin &&
+    x <= bounds.maxX - margin &&
+    y >= bounds.minY + margin &&
+    y <= maxY - margin
+  );
+}
+
 /** Countries not drawn as polygons that can still be placed from coordinates. */
 export function missingPolygonMarkers(countries, polygonIds) {
   return countries.filter(
