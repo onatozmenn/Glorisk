@@ -35,19 +35,20 @@ export function isMarkerInViewport(marker, bounds, zoom, { margin = 4, bottomIns
 
 /**
  * Whether a microstate marker belongs in the keyboard tab order. In-viewport
- * markers always do. An offscreen marker only stays tabbable while it is both
- * selected and currently holds keyboard focus, which covers the fly-to and
- * mobile sheet transition without hiding a focused element from assistive
- * tech. As soon as focus leaves (or an unfocused selected marker is panned
- * out of view / behind the sheet) it leaves the tab order.
+ * markers always do at rest. An offscreen marker only stays tabbable while it
+ * is both selected and currently holds keyboard focus, which covers the
+ * fly-to and mobile sheet transition without hiding a focused element from
+ * assistive tech. While the map is animating or being dragged, other markers
+ * are transitional and leave the tab order until the final viewport settles.
  */
 export function isMarkerTabbable(
   marker,
   bounds,
   zoom,
-  { margin = 4, bottomInset = 0, selected = false, focused = false } = {},
+  { margin = 4, bottomInset = 0, selected = false, focused = false, moving = false } = {},
 ) {
   if (selected && focused) return true;
+  if (moving) return false;
   return isMarkerInViewport(marker, bounds, zoom, { margin, bottomInset });
 }
 

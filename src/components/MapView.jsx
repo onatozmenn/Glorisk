@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CircleMarker, GeoJSON, MapContainer, Marker, Polyline, TileLayer, Tooltip, ZoomControl, useMap } from 'react-leaflet';
 import { divIcon, svg as createSvgRenderer } from 'leaflet';
 import { Globe2, LocateFixed } from 'lucide-react';
@@ -21,6 +21,11 @@ import {
   layoutHydroLabels,
   visibleLabelBounds,
 } from '../lib/mapLabels.js';
+import {
+  observeMapResize,
+  readMapViewport,
+  subscribeMapViewport,
+} from '../lib/mapViewport.js';
 import {
   microstateClassName,
   nextFocusedMarkerId,
@@ -109,6 +114,12 @@ function MapPanes() {
   return null;
 }
 
+function MapResizeSync() {
+  const map = useMap();
+  useEffect(() => observeMapResize(map), [map]);
+  return null;
+}
+
 /**
  * Localized country labels for maps whose basemap reference tiles are in the
  * wrong language (Turkish). Names come from the same i18n country resolver as
@@ -118,30 +129,9 @@ function MapPanes() {
 function CountryLabels({ byId, anchors, selectedId, bottomInset = 0 }) {
   const { countryName } = useI18n();
   const map = useMap();
-  const [view, setView] = useState(() => {
-    const pixel = map.getPixelBounds();
-    return {
-      zoom: map.getZoom(),
-      bounds: { minX: pixel.min.x, minY: pixel.min.y, maxX: pixel.max.x, maxY: pixel.max.y },
-    };
-  });
+  const [view, setView] = useState(() => readMapViewport(map));
 
-  useEffect(() => {
-    const update = () => {
-      const pixel = map.getPixelBounds();
-      setView({
-        zoom: map.getZoom(),
-        bounds: { minX: pixel.min.x, minY: pixel.min.y, maxX: pixel.max.x, maxY: pixel.max.y },
-      });
-    };
-    update();
-    map.on('zoomend', update);
-    map.on('moveend', update);
-    return () => {
-      map.off('zoomend', update);
-      map.off('moveend', update);
-    };
-  }, [map]);
+  useEffect(() => subscribeMapViewport(map, setView), [map]);
 
   const entries = useMemo(() => {
     const list = [];
@@ -309,13 +299,8 @@ function MicrostateMarker({
 function MicrostateMarkers({ markers, byId, selectedId, bandFilter, bottomInset = 0, onSelect, renderer }) {
   const { copy, countryName, bandLabel } = useI18n();
   const map = useMap();
-  const [view, setView] = useState(() => {
-    const pixel = map.getPixelBounds();
-    return {
-      zoom: map.getZoom(),
-      bounds: { minX: pixel.min.x, minY: pixel.min.y, maxX: pixel.max.x, maxY: pixel.max.y },
-    };
-  });
+  const [view, setView] = useState(() => readMapViewport(map));
+  const [moving, setMoving] = useState(false);
   const [hoveredId, setHoveredId] = useState(null);
   const [focusedId, setFocusedId] = useState(null);
   const handleHover = useCallback((id) => setHoveredId(id), []);
@@ -327,25 +312,15 @@ function MicrostateMarkers({ markers, byId, selectedId, bandFilter, bottomInset 
     setFocusedId((current) => nextFocusedMarkerId(current, id, focused));
   }, []);
 
-  useEffect(() => {
-    const update = () => {
-      const pixel = map.getPixelBounds();
-      setView({
-        zoom: map.getZoom(),
-        bounds: { minX: pixel.min.x, minY: pixel.min.y, maxX: pixel.max.x, maxY: pixel.max.y },
-      });
-    };
-    const onZoomEnd = () => {
-      update();
-      setHoveredId(null);
-    };
-    map.on('zoomend', onZoomEnd);
-    map.on('moveend', update);
-    return () => {
-      map.off('zoomend', onZoomEnd);
-      map.off('moveend', update);
-    };
-  }, [map]);
+  useEffect(
+    () =>
+      subscribeMapViewport(map, setView, {
+        onZoomEnd: () => setHoveredId(null),
+        onMoveStart: () => setMoving(true),
+        onMoveEnd: () => setMoving(false),
+      }),
+    [map],
+  );
 
   const layout = useMemo(() => layoutMarkerPositions(markers, view.zoom), [markers, view.zoom]);
 
@@ -375,6 +350,7 @@ function MicrostateMarkers({ markers, byId, selectedId, bandFilter, bottomInset 
           bottomInset,
           selected,
           focused: focusedId === position.id,
+          moving,
         });
         const tooltipText = mapTooltipText(country, null, {
           countryName,
@@ -411,6 +387,13 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
   const bottomInsetRef = useRef(bottomInset);
   bottomInsetRef.current = bottomInset;
   const focusedRef = useRef({ id: null, inset: null });
+  // Panel open/close and responsive layout changes resize the map container in
+  // the same commit as a selection. Refresh Leaflet's cached size before the
+  // passive focus effect starts a fly-to, otherwise a later ResizeObserver
+  // invalidateSize would emit a mid-flight moveend and pause motion masking.
+  useLayoutEffect(() => {
+    mapRef.current?.invalidateSize();
+  });
   // MapContainer renders its children only once Leaflet is ready, so the layer
   // is not available during the parent's first round of effects.
   const [layerReady, setLayerReady] = useState(false);
@@ -569,6 +552,7 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
         maxBoundsViscosity={0.8}
         style={{ height: '100%', width: '100%', background: '#09090b' }}
       >
+        <MapResizeSync />
         <MapPanes />
         <TileLayer
           key={localizedDarkBase ? 'hillshade' : basemap}
