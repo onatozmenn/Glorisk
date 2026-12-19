@@ -96,13 +96,15 @@ marker is also a keyboard target: it sits in the tab order with
 `tabindex="0"`, `role="button"` and a localized `aria-label`, shows a
 high-contrast focus ring, opens its tooltip on focus (`aria-describedby` wired
 to the Leaflet tooltip), and selects the country with Enter or Space. Only
-markers inside the current map viewport (and above the mobile detail sheet,
-plus the selected marker) sit in the tab order; offscreen markers get
-`tabindex="-1"` and `aria-hidden="true"` and rejoin it when panned or zoomed
-into view. Hovering a country shows its name, score, rank and band; two compact
-controls at the top right center the selected country and reset the view to the
-world. On mobile the focus flight uses asymmetric bottom padding equal to the
-measured 68dvh detail sheet
+markers inside the current map viewport (and above the mobile detail sheet)
+sit in the tab order, plus a selected marker only while it holds keyboard
+focus during the fly-to transition; offscreen markers (including an unfocused
+selected marker panned out of view) get `tabindex="-1"` and
+`aria-hidden="true"` and rejoin the order once panned or zoomed back in.
+Hovering a country shows its name, score, rank and band; two compact controls
+at the top right center the selected country and reset the view to the world.
+On mobile the focus flight uses asymmetric bottom padding equal to the measured
+68dvh detail sheet
 (ResizeObserver on the rendered panel, re-applied on rotation), so the selected
 polygon or microstate is centred in the visible strip above the panel instead
 of behind it; the country and hydro label layout is clamped to the same visible
