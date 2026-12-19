@@ -182,7 +182,8 @@ body {
   filter: brightness(0.4) contrast(1.12) saturate(0);
 }
 
-.glorisk-country-label {
+.glorisk-country-label,
+.glorisk-water-label {
   width: 0 !important;
   height: 0 !important;
   margin: 0 !important;
@@ -191,6 +192,30 @@ body {
   background: transparent !important;
   overflow: visible !important;
   pointer-events: none;
+}
+
+.glorisk-water-label span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  transform: translate(-50%, -50%);
+  color: rgb(161 161 170 / 58%);
+  font-family: inherit;
+  font-size: 8px;
+  font-weight: 500;
+  font-style: italic;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(9 9 11 / 92%);
+}
+
+.glorisk-water-label.is-ocean span {
+  color: rgb(161 161 170 / 50%);
+  font-size: 9px;
+  letter-spacing: 0.22em;
 }
 
 .glorisk-country-label span {

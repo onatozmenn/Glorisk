@@ -102,11 +102,14 @@ In Turkish the English Esri reference-label tiles are replaced with a
 collision-aware layer of **Turkish country labels** generated from the same
 localized country-name resolver (`?lang=tr`), and the dark base switches to
 Esri's label-free **World Hillshade (Dark)** so no English country or water
-labels remain. The selected country always shows, larger polygons win at low
-zoom, microstate labels wait until zoom 5, labels whose box would clip the map
-edge are skipped, and label density grows as the map zooms in (53 labels in the
-full world layout, 101 at zoom 3, 140 at zoom 4, 195 at zoom 5 on the current
-dataset, before viewport-edge culling) without any overlapping boxes.
+labels remain. A small hydrographic layer fills the gap with Turkish water
+names (Karadeniz, Akdeniz, Ege Denizi, Marmara Denizi, Hazar Denizi, Kızıldeniz
+and the major seas/oceans), placed only in space left free by country labels.
+The selected country always shows, larger polygons win at low zoom, microstate
+labels wait until zoom 5, labels whose box would clip the map edge are skipped,
+and label density grows as the map zooms in (53 labels in the full world
+layout, 101 at zoom 3, 140 at zoom 4, 195 at zoom 5 on the current dataset,
+before viewport-edge culling) without any overlapping boxes.
 
 ![Turkish map labels and the localized country panel](docs/screenshot-map-tr.png)
 
@@ -277,7 +280,7 @@ src/lib/
   useRiskData.js  loads the data, re-blends on weight change, ranks, bands
   chartTheme.js   shared Recharts colours and cursor tokens
   mapData.js      coordinate checks, microstate markers, collision layout and tooltip text
-  mapLabels.js    polygon label anchors and collision-aware label placement
+  mapLabels.js    polygon label anchors, country placement and Turkish hydro labels
   sources.js      catalogue of every external dataset and its role
 src/components/
   MapView.jsx         canvas choropleth, SVG microstate markers, map controls

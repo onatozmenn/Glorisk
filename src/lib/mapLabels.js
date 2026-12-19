@@ -8,13 +8,59 @@
 import { projectToPixel, unprojectFromPixel } from './mapData.js';
 
 export const LABEL_HEIGHT = 14;
+export const OCEAN_LABEL_HEIGHT = 16;
 export const LABEL_PAD_X = 3;
 export const LABEL_PAD_Y = 2;
 export const MICRO_LABEL_MIN_ZOOM = 5;
 
+/**
+ * Small Turkish hydrographic label set for the localized map. Centres sit in
+ * open water; minZoom keeps small seas for closer views while oceans anchor
+ * the world view. Coordinates are geographic centres, not political data.
+ */
+export const HYDRO_LABELS = [
+  { id: 'pacific', label: 'Büyük Okyanus', latitude: 0, longitude: -155, kind: 'ocean', minZoom: 2, priority: 0 },
+  { id: 'atlantic', label: 'Atlas Okyanusu', latitude: 26, longitude: -40, kind: 'ocean', minZoom: 2, priority: 0 },
+  { id: 'indian', label: 'Hint Okyanusu', latitude: -18, longitude: 80, kind: 'ocean', minZoom: 2, priority: 0 },
+  { id: 'arctic', label: 'Kuzey Buz Denizi', latitude: 80, longitude: 0, kind: 'ocean', minZoom: 2, priority: 0 },
+  { id: 'black-sea', label: 'Karadeniz', latitude: 43.2, longitude: 34.4, kind: 'sea', minZoom: 2, priority: 1 },
+  { id: 'mediterranean', label: 'Akdeniz', latitude: 34.3, longitude: 20, kind: 'sea', minZoom: 2, priority: 1 },
+  { id: 'caspian', label: 'Hazar Denizi', latitude: 41.5, longitude: 50.7, kind: 'sea', minZoom: 2, priority: 1 },
+  { id: 'red-sea', label: 'Kızıldeniz', latitude: 20, longitude: 38, kind: 'sea', minZoom: 2, priority: 1 },
+  { id: 'arabian-sea', label: 'Umman Denizi', latitude: 17.5, longitude: 63, kind: 'sea', minZoom: 2, priority: 1 },
+  { id: 'bay-of-bengal', label: 'Bengal Körfezi', latitude: 15, longitude: 88, kind: 'sea', minZoom: 2, priority: 1 },
+  { id: 'south-china-sea', label: 'Güney Çin Denizi', latitude: 15, longitude: 114, kind: 'sea', minZoom: 2, priority: 1 },
+  { id: 'sea-of-japan', label: 'Japon Denizi', latitude: 40, longitude: 135, kind: 'sea', minZoom: 2, priority: 1 },
+  { id: 'gulf-of-mexico', label: 'Meksika Körfezi', latitude: 25, longitude: -90, kind: 'sea', minZoom: 2, priority: 1 },
+  { id: 'caribbean', label: 'Karayip Denizi', latitude: 15, longitude: -75, kind: 'sea', minZoom: 2, priority: 1 },
+  { id: 'persian-gulf', label: 'Basra Körfezi', latitude: 26.5, longitude: 52, kind: 'sea', minZoom: 3, priority: 2 },
+  { id: 'east-china-sea', label: 'Doğu Çin Denizi', latitude: 28, longitude: 125, kind: 'sea', minZoom: 3, priority: 2 },
+  { id: 'bay-of-biscay', label: 'Biskay Körfezi', latitude: 45, longitude: -5, kind: 'sea', minZoom: 3, priority: 2 },
+  { id: 'north-sea', label: 'Kuzey Denizi', latitude: 56, longitude: 3, kind: 'sea', minZoom: 3, priority: 2 },
+  { id: 'baltic', label: 'Baltık Denizi', latitude: 57.5, longitude: 19.5, kind: 'sea', minZoom: 3, priority: 2 },
+  { id: 'gulf-of-guinea', label: 'Gine Körfezi', latitude: 1.5, longitude: 2, kind: 'sea', minZoom: 3, priority: 2 },
+  { id: 'aegean', label: 'Ege Denizi', latitude: 37.6, longitude: 25.2, kind: 'sea', minZoom: 3, priority: 2 },
+  { id: 'sea-of-marmara', label: 'Marmara Denizi', latitude: 40.7, longitude: 28.2, kind: 'sea', minZoom: 4, priority: 2 },
+  { id: 'adriatic', label: 'Adriyatik Denizi', latitude: 43, longitude: 15, kind: 'sea', minZoom: 4, priority: 2 },
+];
+
 /** Rough width of a 9px uppercase label with tracking, plus breathing room. */
 export function estimateLabelWidth(label) {
   return Math.max(16, String(label ?? '').length * 6 + 4);
+}
+
+function estimateHydroWidth(label, kind) {
+  const text = String(label ?? '');
+  return kind === 'ocean' ? Math.max(22, text.length * 8.2 + 6) : Math.max(16, text.length * 5.8 + 4);
+}
+
+function boxesOverlap(a, b) {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+
+function insideBounds(box, bounds) {
+  return box.left >= bounds.minX + 2 && box.right <= bounds.maxX - 2 &&
+    box.top >= bounds.minY + 2 && box.bottom <= bounds.maxY - 2;
 }
 
 function ringAreaCentroid(ring) {
@@ -91,13 +137,7 @@ export function layoutCountryLabels(entries, zoom, { selectedId = null, minMicro
     })
     // A label whose box would be clipped by the map viewport is skipped so
     // long names never appear half-cut at the container edge.
-    .filter(
-      (entry) =>
-        entry.selected ||
-        !bounds ||
-        (entry.left >= bounds.minX + 2 && entry.right <= bounds.maxX - 2 &&
-          entry.top >= bounds.minY + 2 && entry.bottom <= bounds.maxY - 2),
-    )
+    .filter((entry) => entry.selected || !bounds || insideBounds(entry, bounds))
     .sort((a, b) => {
       if (a.selected !== b.selected) return a.selected ? -1 : 1;
       const areaDiff = (b.area ?? 0) - (a.area ?? 0);
@@ -107,14 +147,50 @@ export function layoutCountryLabels(entries, zoom, { selectedId = null, minMicro
 
   const accepted = [];
   for (const candidate of candidates) {
-    const overlaps = accepted.some(
-      (other) =>
-        candidate.left < other.right &&
-        candidate.right > other.left &&
-        candidate.top < other.bottom &&
-        candidate.bottom > other.top,
-    );
-    if (!overlaps) accepted.push(candidate);
+    if (accepted.some((other) => boxesOverlap(candidate, other))) continue;
+    accepted.push(candidate);
+  }
+  return accepted;
+}
+
+/**
+ * Collision-aware hydrographic labels. Water labels only fill space left free
+ * by country labels and each other; they never move or displace a country label.
+ */
+export function layoutHydroLabels(entries, zoom, { bounds = null, occupied = [] } = {}) {
+  const candidates = entries
+    .map((entry, index) => ({ entry, index }))
+    .filter(({ entry }) => entry && entry.label && zoom >= (entry.minZoom ?? 2))
+    .map(({ entry, index }) => {
+      const { x, y } = projectToPixel(entry.latitude, entry.longitude, zoom);
+      const width = estimateHydroWidth(entry.label, entry.kind);
+      const height = entry.kind === 'ocean' ? OCEAN_LABEL_HEIGHT : LABEL_HEIGHT;
+      return {
+        id: entry.id,
+        label: entry.label,
+        kind: entry.kind ?? 'sea',
+        latitude: entry.latitude,
+        longitude: entry.longitude,
+        priority: entry.priority ?? 2,
+        index,
+        x,
+        y,
+        width,
+        height,
+        left: x - width / 2 - LABEL_PAD_X,
+        right: x + width / 2 + LABEL_PAD_X,
+        top: y - height / 2 - LABEL_PAD_Y,
+        bottom: y + height / 2 + LABEL_PAD_Y,
+      };
+    })
+    .filter((candidate) => !bounds || insideBounds(candidate, bounds))
+    .sort((a, b) => a.priority - b.priority || a.index - b.index);
+
+  const accepted = [];
+  for (const candidate of candidates) {
+    if (occupied.some((box) => boxesOverlap(candidate, box))) continue;
+    if (accepted.some((other) => boxesOverlap(candidate, other))) continue;
+    accepted.push(candidate);
   }
   return accepted;
 }
