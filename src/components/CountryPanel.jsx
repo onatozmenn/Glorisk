@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { GitCompare, X } from 'lucide-react';
+import { FileText, GitCompare, X } from 'lucide-react';
 
 import Sparkline from './Sparkline.jsx';
 import CountryOutlook from './CountryOutlook.jsx';
@@ -7,7 +7,7 @@ import CountryTrade from './CountryTrade.jsx';
 import RegionalContext from './RegionalContext.jsx';
 import { loadHistory } from '../lib/dataClient.js';
 import { formatDecimal, formatValue } from '../lib/format.js';
-import { CONFIDENCE_LEVELS, ECONOMIC_INDICATORS, GOVERNANCE_INDICATORS } from '../lib/riskModel.js';
+import { CONFIDENCE_LEVELS, ECONOMIC_INDICATORS, GOVERNANCE_INDICATORS, RISK_BANDS } from '../lib/riskModel.js';
 import { useI18n } from '../i18n.jsx';
 import { Button } from './ui/button.jsx';
 
@@ -90,8 +90,10 @@ export default function CountryPanel({
   countries,
   meta,
   weights,
+  thresholds = null,
   onSelect,
   onClose,
+  onOpenReport,
   inCompare = false,
   compareDisabled = false,
   onToggleCompare,
@@ -127,6 +129,18 @@ export default function CountryPanel({
           </p>
         </div>
         <div className="flex items-center">
+          {onOpenReport && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={onOpenReport}
+              aria-label={copy.country.openReport}
+              title={copy.country.openReport}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <FileText />
+            </Button>
+          )}
           {onToggleCompare && (
             <Button
               variant="ghost"
@@ -170,6 +184,30 @@ export default function CountryPanel({
               </p>
             </div>
           </div>
+
+          {thresholds && typeof country.score === 'number' && (
+            <div aria-hidden="true">
+              <div className="relative h-1 w-full">
+                <div className="flex h-1 w-full overflow-hidden rounded-full">
+                  {RISK_BANDS.map((band, index) => {
+                    const lower = index === 0 ? 0 : thresholds[index - 1];
+                    const upper = index === RISK_BANDS.length - 1 ? 100 : thresholds[index];
+                    return (
+                      <span
+                        key={band.id}
+                        className="block h-full opacity-85"
+                        style={{ width: `${Math.max(0, upper - lower)}%`, backgroundColor: band.color }}
+                      />
+                    );
+                  })}
+                </div>
+                <span
+                  className="absolute top-1/2 h-2.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground ring-2 ring-background"
+                  style={{ left: `${Math.max(0, Math.min(100, country.score))}%` }}
+                />
+              </div>
+            </div>
+          )}
 
           <div className="space-y-1">
             <div className="flex items-baseline justify-between gap-2">

@@ -74,13 +74,18 @@ the same dark theme palette defined in `src/lib/chartTheme.js`.
 
 Every country now also opens with a **three-line trajectory chart** (composite,
 economic, governance) reconstructed from the raw indicator history and the
-published reference distributions, an **IMF outlook table**, a **trade profile**
-with clickable partners, and an **Add to compare** action. Up to three countries
+published reference distributions, a **score-position strip** across the current
+quintile bands, an **IMF outlook table**, a **trade profile** with clickable
+partners, and direct **Open report** / **Add to compare** actions. Up to three countries
 can be compared side by side (risk profile, all twelve indicators, WEO outlook
 and UN Comtrade trade) in a URL-shareable comparison view (`?view=compare&cmp=DEU,TUR`).
 The map itself switches between composite, economic and governance layers
-(`?layer=governance`) with layer-specific quintile bands. A language switch
-(EN/TR) lives in the header, mobile ranking drawer and methodology footer.
+(`?layer=governance`) with layer-specific quintile bands. On wide desktops the
+empty map state opens a **World overview** panel: scored/median/top-fifth stats,
+clickable risk distribution, regional averages and the five fastest rising or
+improving countries. A language switch (EN/TR) lives in the header, mobile
+ranking drawer and methodology footer, and the mobile ranking drawer has an
+explicit close control.
 
 ## Does any of it hold up?
 
