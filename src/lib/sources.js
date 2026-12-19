@@ -70,6 +70,13 @@ export const SOURCE_CATALOG = [
     description: 'Official EU verification tool for preferential origin, anti-dumping and other measures.',
   },
   {
+    id: 'worldbank-meta',
+    group: 'basemap',
+    name: 'World Bank country metadata',
+    url: 'https://api.worldbank.org/v2/country?format=json',
+    description: 'ISO codes, region and income groups, and coordinates for placing countries without a polygon on the map.',
+  },
+  {
     id: 'esri',
     group: 'basemap',
     name: 'Esri basemaps',
