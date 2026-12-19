@@ -1,8 +1,11 @@
 /**
  * Pure helpers shared by the map renderer, the ETL verifier and unit tests.
- * Keeping them outside the Leaflet component makes map coverage checkable
- * without a browser.
+ * Keeping them outside the Leaflet component makes map coverage and marker
+ * decluttering checkable without a browser.
  */
+
+/** Minimum centre-to-centre gap in screen pixels between microstate markers. */
+export const MARKER_MIN_GAP = 14;
 
 /** True when a country has usable coordinates; World Bank's 0,0 placeholder is not a location. */
 export function hasCoordinates(country) {
@@ -32,29 +35,107 @@ export function escapeHtml(value) {
 }
 
 /**
- * Map hover tooltip: country name on the first line, then score, rank and
- * band on the second. One shared helper keeps polygons and microstate markers
- * identical and prevents unescaped names from reaching innerHTML.
+ * Web Mercator pixel position at an integer zoom, matching Leaflet's
+ * EPSG:3857 world size (256 * 2^zoom). Only relative positions matter for
+ * collision layout.
  */
-export function mapTooltipHtml(country, feature, { countryName, bandLabel, noData }) {
+export function projectToPixel(latitude, longitude, zoom) {
+  const world = 256 * 2 ** zoom;
+  const x = ((longitude + 180) / 360) * world;
+  const sin = Math.max(-0.999999, Math.min(0.999999, Math.sin((latitude * Math.PI) / 180)));
+  const y = (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * world;
+  return { x, y };
+}
+
+export function unprojectFromPixel(x, y, zoom) {
+  const world = 256 * 2 ** zoom;
+  const n = Math.PI - (2 * Math.PI * y) / world;
+  const latitude = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+  const longitude = (x / world) * 360 - 180;
+  return { latitude, longitude };
+}
+
+/**
+ * Collision-aware marker layout. Starts from true projected positions and
+ * relaxes any pair closer than `minGap` pixels apart, pushing equally in both
+ * directions. Markers that collide at low zoom (Caribbean, European
+ * microstates, Hong Kong/Macao) fan out just enough to be individually
+ * hoverable and clickable; as the map zooms in they glide back to their exact
+ * coordinates. `anchorLatitude`/`anchorLongitude` keep the true location for
+ * the leader line, and `latitude`/`longitude` are the display position.
+ */
+export function layoutMarkerPositions(markers, zoom, { minGap = MARKER_MIN_GAP } = {}) {
+  const sorted = markers
+    .filter(hasCoordinates)
+    .slice()
+    .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+
+  const points = sorted.map((country) => {
+    const { x, y } = projectToPixel(country.latitude, country.longitude, zoom);
+    return { country, x, y, originX: x, originY: y };
+  });
+
+  for (let iteration = 0; iteration < 300; iteration += 1) {
+    let worst = 0;
+    for (let i = 0; i < points.length; i += 1) {
+      for (let j = i + 1; j < points.length; j += 1) {
+        const dx = points[j].x - points[i].x;
+        const dy = points[j].y - points[i].y;
+        const distance = Math.hypot(dx, dy);
+        if (distance >= minGap) continue;
+        let ux;
+        let uy;
+        if (distance < 1e-6) {
+          const angle = (((i * 47 + j * 29) % 360) * Math.PI) / 180;
+          ux = Math.cos(angle);
+          uy = Math.sin(angle);
+        } else {
+          ux = dx / distance;
+          uy = dy / distance;
+        }
+        const overlap = minGap - distance;
+        const push = overlap * 0.55;
+        points[i].x -= ux * push;
+        points[i].y -= uy * push;
+        points[j].x += ux * push;
+        points[j].y += uy * push;
+        if (overlap > worst) worst = overlap;
+      }
+    }
+    if (worst < 0.0001) break;
+  }
+
+  return points.map(({ country, x, y, originX, originY }) => {
+    const anchor = unprojectFromPixel(originX, originY, zoom);
+    const display = unprojectFromPixel(x, y, zoom);
+    return {
+      id: country.id,
+      latitude: display.latitude,
+      longitude: display.longitude,
+      anchorLatitude: anchor.latitude,
+      anchorLongitude: anchor.longitude,
+      displaced: Math.hypot(x - originX, y - originY) > 0.5,
+    };
+  });
+}
+
+/**
+ * Shared tooltip text: country name on the first line, then score, rank and
+ * band on the second. Used directly by React tooltips and escaped into
+ * Leaflet's HTML tooltips for polygons.
+ */
+export function mapTooltipText(country, feature, { countryName, bandLabel, noData }) {
   const name = country ? countryName(country) : feature?.properties?.name ?? '';
   if (!country || country.score === null || country.score === undefined) {
-    return `<strong>${escapeHtml(name)}</strong><span>${escapeHtml(noData)}</span>`;
+    return { name, meta: noData };
   }
   const parts = [`${Math.round(country.score)}/100`];
   if (country.rank) parts.push(`#${country.rank}`);
   if (country.band) parts.push(bandLabel(country.band));
-  return `<strong>${escapeHtml(name)}</strong><span>${escapeHtml(parts.join(' · '))}</span>`;
+  return { name, meta: parts.join(' · ') };
 }
 
-export function markerGeometryFor(countries) {
-  return {
-    type: 'FeatureCollection',
-    features: countries.filter(hasCoordinates).map((country) => ({
-      type: 'Feature',
-      id: country.id,
-      properties: { name: country.name },
-      geometry: { type: 'Point', coordinates: [country.longitude, country.latitude] },
-    })),
-  };
+export function mapTooltipHtml(country, feature, options) {
+  const { name, meta } = mapTooltipText(country, feature, options);
+  return `<strong>${escapeHtml(name)}</strong><span>${escapeHtml(meta)}</span>`;
 }
