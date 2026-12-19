@@ -24,6 +24,25 @@ export function formatDecimal(value, locale = 'en-US', digits = 1) {
   return new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(number);
 }
 
+/** Compact US-dollar amount, e.g. $261.8B, from a value already in dollars. */
+export function formatCompactUsd(value, locale = 'en-US') {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '—';
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'USD',
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(number);
+}
+
+/** Compact count, e.g. 85M people, in the active locale. */
+export function formatCompactNumber(value, locale = 'en-US', maximumFractionDigits = 1) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '—';
+  return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits }).format(number);
+}
+
 export function formatDate(iso, locale) {
   if (!iso) return '—';
   const date = new Date(iso);

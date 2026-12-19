@@ -12,7 +12,12 @@ exists, and what each step still needs.
 - The market-entry simulator (`?view=simulator`): unit economics with a duty
   slider, landed cost, margin, ROI, payback, break-even, duty sensitivity.
 - The investment report template (`?view=report`): an eight-section printable
-  document that fills what the dataset knows and marks the rest as gaps.
+  document with IMF WEO outlook and bilateral UN Comtrade goods trade, filling
+  what the dataset knows and marking the rest as gaps.
+- Country comparison (`?view=compare&cmp=DEU,TUR`), three-line risk trajectory
+  charts and map layers for composite, economic and governance risk.
+- Tariff lookup for US HTS and EU Combined Nomenclature 2026 with source dates
+  and official verification links.
 
 ## The principle that does not bend
 
@@ -33,9 +38,10 @@ template renders an attributed gap instead of a plausible-looking number.
 
 | Module | What it answers | Data needed | Status |
 | --- | --- | --- | --- |
-| Bilateral Trade Relations | trade between origin and target | UN Comtrade | planned |
+| Bilateral Trade Relations | trade between origin and target | UN Comtrade | **done (goods)** |
+| Macro Outlook | growth, inflation, debt, fiscal and external projections | IMF World Economic Outlook | **done (context only)** |
 | Trade Agreements | FTA, investment and tax treaties | WTO, UNCTAD | planned |
-| Customs & Tariffs | duty rates, surcharges, rules of origin | USITC HTS, Access2Markets, WTO | planned |
+| Customs & Tariffs | duty rates, surcharges, rules of origin | USITC HTS, EUR-Lex CN 2026, Access2Markets / TARIC | **done (US & EU conventional)** |
 | Tax Intelligence | corporate tax, sales tax, withholding | OECD, national tax authorities | planned |
 | Investment Regulations | foreign-investor restrictions | UNCTAD, OECD | planned |
 | Political Risk | diplomatic tension, sanction likelihood | Glorisk risk data + external sources | partial |
@@ -46,11 +52,11 @@ template renders an attributed gap instead of a plausible-looking number.
 
 ## Data sources in scope
 
-WTO (trade policy and tariffs) · UN Comtrade (bilateral volumes) · USITC
-(US product-level duties) · EU Access2Markets (EU trade conditions) · UNCTAD
-(investment agreements) · OECD (tax and investment policy) · World Bank
-(macro, already wired) · IMF (forecasts) · national tax institutions (current
-rules).
+WTO (trade policy and tariffs) · UN Comtrade (bilateral goods trade) · IMF
+World Economic Outlook (macro projections) · USITC (US product-level duties) ·
+EUR-Lex CN 2026 (EU conventional duties) · EU Access2Markets (verification) ·
+UNCTAD (investment agreements) · OECD (tax and investment policy) · World Bank
+(macro, governance, already wired) · national tax institutions (current rules).
 
 ## Deliverables to test
 

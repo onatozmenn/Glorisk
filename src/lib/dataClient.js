@@ -32,3 +32,20 @@ export const loadHistory = (iso3) => loadJson(`history/${iso3}.json`);
 export const loadHts = () => loadJson('hts.json');
 /** EU Combined Nomenclature lines; lazy for the same reason as hts.json. */
 export const loadEuTariffs = () => loadJson('euTariffs.json');
+/** IMF World Economic Outlook projections; context only, never scored. */
+export const loadOutlook = () => loadJson('outlook.json');
+/** UN Comtrade metadata and per-reporter annual trade files. */
+export const loadTradeIndex = () => loadJson('trade/index.json');
+export const loadCountryTrade = (iso3) => loadJson(`trade/${iso3}.json`);
+
+/** Returns null without a 404 when the index says the reporter has no file. */
+export async function loadCountryTradeIfAvailable(iso3) {
+  if (!iso3) return null;
+  const index = await loadTradeIndex();
+  if (Array.isArray(index?.available) && !index.available.includes(iso3)) return null;
+  try {
+    return await loadCountryTrade(iso3);
+  } catch {
+    return null;
+  }
+}

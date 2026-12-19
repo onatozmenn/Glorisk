@@ -5,6 +5,7 @@ import { formatDecimal, formatPercentPoints } from '../lib/format.js';
 import { isEuMemberId } from '../lib/tariffRegimes.js';
 import { useI18n } from '../i18n.jsx';
 import HsCodePicker from './HsCodePicker.jsx';
+import TradeMini from './TradeMini.jsx';
 import { Button } from './ui/button.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog.jsx';
 import { Input } from './ui/input.jsx';
@@ -180,6 +181,14 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
                   <p className="text-[11px] text-muted-foreground">
                     {copy.simulator.targetRisk(countryName(targetCountry), Math.round(targetCountry.score))}
                   </p>
+                )}
+                {originCountry && targetCountry && origin !== target && (
+                  <TradeMini
+                    originId={origin}
+                    targetId={target}
+                    originName={countryName(originCountry)}
+                    targetName={countryName(targetCountry)}
+                  />
                 )}
                 <Field id="sector" label={copy.simulator.sector}>
                   <Input id="sector" type="text" value={sector} onChange={(event) => setSector(event.target.value)} placeholder={copy.simulator.sectorPlaceholder} />
