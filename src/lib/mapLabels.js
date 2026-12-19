@@ -64,6 +64,19 @@ function insideBounds(box, bounds) {
     box.top >= bounds.minY + 2 && box.bottom <= bounds.maxY - 2;
 }
 
+/**
+ * Clamps label layout to the part of the map a bottom overlay (the mobile
+ * detail sheet) leaves visible. Bounds are in projected pixels at the current
+ * zoom; `bottomInset` is measured in CSS pixels from the bottom edge.
+ */
+export function visibleLabelBounds(bounds, bottomInset = 0) {
+  if (!bounds || !(bottomInset > 0)) return bounds;
+  return {
+    ...bounds,
+    maxY: Math.max(bounds.minY, bounds.maxY - bottomInset),
+  };
+}
+
 function ringAreaCentroid(ring) {
   if (!Array.isArray(ring) || ring.length < 3) return null;
   let twiceArea = 0;
