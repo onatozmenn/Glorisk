@@ -58,13 +58,14 @@ export default function App() {
   const isWide = useMediaQuery('(min-width: 1280px)');
 
   const methodologyOpen = urlState.view === 'method';
+  const sourcesOpen = urlState.view === 'sources';
   const findingsOpen = urlState.view === 'findings';
   const simulatorOpen = urlState.view === 'simulator';
   const reportOpen = urlState.view === 'report';
   const compareOpen = urlState.view === 'compare';
   // A dialog covers the map; keep background panels unmounted while open so
   // hidden charts never resize to 0x0 (especially during print emulation).
-  const modalOpen = methodologyOpen || findingsOpen || simulatorOpen || reportOpen || compareOpen || searchOpen;
+  const modalOpen = methodologyOpen || sourcesOpen || findingsOpen || simulatorOpen || reportOpen || compareOpen || searchOpen;
   // Addressable so a view can be linked, but replaced rather than pushed: Back
   // should leave the site, not reopen a dialog.
   const openView = useCallback((view) => setUrlState({ view }, { replace: true }), [setUrlState]);
@@ -118,14 +119,14 @@ export default function App() {
       if ((event.key === 'k' && (event.metaKey || event.ctrlKey)) || (event.key === '/' && !typing)) {
         event.preventDefault();
         setSearchOpen(true);
-      } else if (event.key === 'Escape' && !searchOpen && !methodologyOpen && !findingsOpen && !simulatorOpen && !reportOpen && !compareOpen) {
+      } else if (event.key === 'Escape' && !searchOpen && !methodologyOpen && !sourcesOpen && !findingsOpen && !simulatorOpen && !reportOpen && !compareOpen) {
         if (rankingOpen) setRankingOpen(false);
         else if (urlState.countryId) clearSelection();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen, methodologyOpen, findingsOpen, simulatorOpen, reportOpen, compareOpen, rankingOpen, urlState.countryId, clearSelection]);
+  }, [searchOpen, methodologyOpen, sourcesOpen, findingsOpen, simulatorOpen, reportOpen, compareOpen, rankingOpen, urlState.countryId, clearSelection]);
 
   if (status === 'loading') return <LoadingScreen />;
   if (status === 'error') return <ErrorScreen error={error} />;
@@ -367,10 +368,12 @@ export default function App() {
         <SearchPalette countries={countries} onSelect={selectCountry} onClose={() => setSearchOpen(false)} />
       )}
       <MethodologyModal
-        open={methodologyOpen}
+        open={methodologyOpen || sourcesOpen}
+        tab={sourcesOpen ? 'sources' : 'method'}
         meta={meta}
         generatedAt={generatedAt}
         thresholds={thresholds}
+        onTabChange={(tab) => setUrlState({ view: tab === 'sources' ? 'sources' : 'method' }, { replace: true })}
         onClose={closeView}
       />
       <FindingsModal

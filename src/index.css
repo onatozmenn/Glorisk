@@ -145,17 +145,18 @@ body {
 
 .leaflet-tooltip.glorisk-tooltip {
   display: flex;
-  gap: 8px;
-  align-items: baseline;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   margin: 0;
-  padding: 5px 8px;
+  padding: 6px 9px;
   border: 1px solid oklch(1 0 0 / 12%);
   border-radius: 8px;
   background: rgb(9 9 11 / 94%);
   box-shadow: none;
   color: #fafafa;
-  font-size: 12px;
-  line-height: 1.3;
+  line-height: 1.25;
+  white-space: nowrap;
   backdrop-filter: blur(8px);
 }
 
@@ -163,8 +164,16 @@ body {
   display: none;
 }
 
+.leaflet-tooltip.glorisk-tooltip strong {
+  color: #fafafa;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .leaflet-tooltip.glorisk-tooltip span {
   color: #a1a1aa;
+  font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
 

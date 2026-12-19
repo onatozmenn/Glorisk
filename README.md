@@ -80,6 +80,25 @@ of the plotted values (used as the keyboard selection path for the scatter).
 While a dialog is open, the background country panel is unmounted so hidden
 charts never resize to 0×0 and printing the report produces no chart warnings.
 
+The map draws every scored country that can be located. Kosovo is joined to
+its polygon, and the 35 countries without a polygon that have World Bank
+coordinates — Singapore, Bahrain, Hong Kong, Andorra, Monaco and the Caribbean
+and Pacific microstates among them — are drawn as clickable SVG markers. That
+takes map coverage from 171 to **207 of 210 scored countries**; `verify.mjs`
+checks coordinate validity and map coverage on every run. Hovering a country
+shows its name, score, rank and band; two compact controls at the top right
+center the selected country and reset the view to the world.
+
+Provenance is a first-class view: **Method & sources** has two tabs, and
+`?view=sources` opens the **Source library** directly. Every one of the 11
+datasets is documented with publisher, vintage, coverage, access route and
+outbound link. The World Bank WDI and WGI cards list all twelve indicator codes
+(direct indicator links for WDI), and the header shows live counts — score
+indicators, scored countries, IMF WEO economies and UN Comtrade reporters —
+filled from the loaded datasets.
+
+![The source library: publisher, vintage, coverage, access and indicator codes](docs/screenshot-sources.png)
+
 Every country now also opens with a **three-line trajectory chart** (composite,
 economic, governance) reconstructed from the raw indicator history and the
 published reference distributions, a **score-position strip** across the current
@@ -236,7 +255,11 @@ src/lib/
   riskModel.js    indicators, weights, scoring, bands (shared with the ETL)
   useRiskData.js  loads the data, re-blends on weight change, ranks, bands
   chartTheme.js   shared Recharts colours and cursor tokens
+  mapData.js      coordinate checks, microstate markers and tooltip HTML
+  sources.js      catalogue of every external dataset and its role
 src/components/
+  MapView.jsx         canvas choropleth, SVG microstate markers, map controls
+  SourcesPanel.jsx    source cards with live vintages and indicator codes
   TrendChart.jsx      Recharts composite/pillar trajectory with tooltip (lazy)
   PillarScatter.jsx   Recharts economic-vs-governance scatter (lazy)
   ProfitCurve.jsx     Recharts duty sensitivity curve (lazy)
@@ -253,22 +276,29 @@ A scheduled Action rebuilds the datasets every morning, runs `verify.mjs`,
 commits **only if something actually changed**, and redeploys. `verify.mjs` is
 the interesting half: it checks that at least 150 countries scored, that every
 score is in range, that no ISO3 code is duplicated, that at least 90% of the map
-polygons joined to a record, and that the indicator definitions in `meta.json`
-still match the model. A World Bank outage fails the job instead of publishing a
-half-empty map.
+polygons joined to a record, that coordinates are valid and at least 200 scored
+countries are locatable on the map, and that the indicator definitions in
+`meta.json` still match the model. A World Bank outage fails the job instead of
+publishing a half-empty map.
 
 ## Interface notes
 
 - Selection, band filter and pillar blend all live in the URL:
   [`?c=TUR&w=70`](https://zeynepdorukk.github.io/Glorisk/?c=TUR&w=70) is a
-  shareable view, and so is
-  [`?view=findings`](https://zeynepdorukk.github.io/Glorisk/?view=findings).
-  Dialogs replace rather than push history, so Back leaves the site instead of
-  reopening a panel.
+  shareable view, and so are
+  [`?view=findings`](https://zeynepdorukk.github.io/Glorisk/?view=findings) and
+  [`?view=sources`](https://zeynepdorukk.github.io/Glorisk/?view=sources) for
+  the source library. Dialogs replace rather than push history, so Back leaves
+  the site instead of reopening a panel.
 - `Ctrl`/`Cmd` + `K` or `/` opens a command palette; prefix matches rank above
   substring matches, so "turk" finds Türkiye before Turkmenistan.
 - The choropleth sits on Esri's dark-gray canvas basemap with place labels in a **pane above
-  the fill**, so country names stay readable at 75% opacity.
+  the fill**, so country names stay readable at 75% opacity. Microstate markers
+  use a separate SVG renderer in their own pane so they stay clickable above
+  the canvas without blocking polygon hover.
+- Map hover shows score, rank and band on the same two-line tooltip for both
+  polygons and microstate markers; clicking a marker selects the country and
+  flies to its coordinates.
 - The GeoJSON layer is created once and restyled in place. Re-mounting 180
   polygons on every hover, as the first version did, is why it used to stutter.
 - Recharts lives behind React.lazy/Suspense boundaries, so the initial map

@@ -41,19 +41,29 @@ async function getAllPages(path, params, { perPage = 500 } = {}) {
   return rows;
 }
 
-/** Country metadata: ISO codes, region and income classification. */
+/** Country metadata: ISO codes, region, income classification and map coordinates. */
 export async function fetchCountries() {
   const rows = await getAllPages('/country', {}, { perPage: 300 });
   return rows
     // Aggregates such as "World" or "Euro area" carry no region id.
     .filter((row) => row.region?.id && row.region.id !== 'NA' && row.id)
-    .map((row) => ({
-      id: row.id,
-      iso2: row.iso2Code,
-      name: row.name.trim(),
-      region: row.region.value.trim(),
-      incomeLevel: row.incomeLevel?.value?.trim() ?? null,
-    }));
+    .map((row) => {
+      const latitude = row.latitude === null || row.latitude === '' ? Number.NaN : Number(row.latitude);
+      const longitude = row.longitude === null || row.longitude === '' ? Number.NaN : Number(row.longitude);
+      // The World Bank uses 0,0 for a handful of territories without published
+      // coordinates; treat that placeholder as missing rather than an island
+      // in the Gulf of Guinea.
+      const located = Number.isFinite(latitude) && Number.isFinite(longitude) && !(latitude === 0 && longitude === 0);
+      return {
+        id: row.id,
+        iso2: row.iso2Code,
+        name: row.name.trim(),
+        region: row.region.value.trim(),
+        incomeLevel: row.incomeLevel?.value?.trim() ?? null,
+        latitude: located ? latitude : null,
+        longitude: located ? longitude : null,
+      };
+    });
 }
 
 /**

@@ -1,8 +1,9 @@
+import SourcesPanel from './SourcesPanel.jsx';
 import { RISK_BANDS, ECONOMIC_INDICATORS, GOVERNANCE_INDICATORS } from '../lib/riskModel.js';
 import { LITERATURE, doiUrl } from '../lib/literature.js';
 import { formatDate } from '../lib/format.js';
 import { switchLanguage } from '../lib/locale.js';
-import { SOURCE_GROUPS, sourcesByGroup } from '../lib/sources.js';
+import { SOURCE_CATALOG } from '../lib/sources.js';
 import { useI18n } from '../i18n.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog.jsx';
 
@@ -47,20 +48,52 @@ function Diagnostic({ label, value, children }) {
   );
 }
 
-export default function MethodologyModal({ open, meta, generatedAt, thresholds = [20, 40, 60, 80], onClose }) {
-  const { copy, bandLabel, literatureRole, sourceDescription, locale, language } = useI18n();
+export default function MethodologyModal({ open, meta, generatedAt, thresholds = [20, 40, 60, 80], tab = 'method', onTabChange, onClose }) {
+  const { copy, bandLabel, literatureRole, locale, language } = useI18n();
 
   const diagnostics = meta?.diagnostics;
   const sensitivity = diagnostics?.weightSensitivity;
+  const activeTab = tab === 'sources' ? 'sources' : 'method';
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent closeLabel={copy.methodology.close} className="flex max-h-[88vh] w-full max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+      <DialogContent
+        closeLabel={copy.methodology.close}
+        className={`flex max-h-[88vh] w-full max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 ${activeTab === 'sources' ? 'sm:max-w-3xl' : 'sm:max-w-2xl'}`}
+      >
         <DialogHeader className="border-b border-border px-5 py-4 pr-12">
-          <DialogTitle className="text-lg font-semibold">{copy.methodology.title}</DialogTitle>
+          <DialogTitle className="text-lg font-semibold">{copy.methodology.dialogTitle}</DialogTitle>
+          <div className="mt-2.5 inline-flex w-fit rounded-md border border-border p-0.5" role="tablist" aria-label={copy.methodology.dialogTitle}>
+            {['method', 'sources'].map((item) => {
+              const selected = activeTab === item;
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => onTabChange?.(item)}
+                  className={`inline-flex items-center rounded px-2.5 py-1 text-[11px] font-medium transition ${
+                    selected ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {item === 'method' ? copy.methodology.tabMethod : copy.methodology.tabSources}
+                  {item === 'sources' && (
+                    <span className={`ml-1.5 font-mono text-[9px] ${selected ? 'text-background/70' : 'text-muted-foreground/70'}`}>
+                      {SOURCE_CATALOG.length}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-8 overflow-y-auto px-5 py-5 text-sm leading-relaxed text-foreground/75">
+          {activeTab === 'sources' ? (
+            <SourcesPanel meta={meta} />
+          ) : (
+            <>
           <section>
             <p>
               {copy.methodology.introBefore}{' '}<strong className="font-medium text-foreground">{copy.methodology.percentile}</strong>{' '}
@@ -150,41 +183,29 @@ export default function MethodologyModal({ open, meta, generatedAt, thresholds =
             </ul>
           </section>
 
-          <section>
-            <h4 className="mb-2 text-[13px] font-semibold text-foreground">{copy.methodology.sources}</h4>
-            <div className="space-y-4">
-              {SOURCE_GROUPS.map((group) => {
-                const sources = sourcesByGroup(group);
-                if (sources.length === 0) return null;
-                return (
-                  <div key={group}>
-                    <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                      {copy.methodology.sourceGroups[group]}
-                    </p>
-                    <ul className="space-y-1.5 text-[13px]">
-                      {sources.map((source) => (
-                        <li key={source.id}>
-                          <a
-                            href={source.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-foreground/90 underline decoration-border underline-offset-4 transition hover:decoration-foreground"
-                          >
-                            {source.name}
-                          </a>
-                          <span className="text-muted-foreground"> — {sourceDescription(source.description)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })}
+          <section className="rounded-lg border border-border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h4 className="text-[13px] font-semibold text-foreground">{copy.sources.title}</h4>
+                <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                  {copy.methodology.sourcesTeaser(SOURCE_CATALOG.length)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onTabChange?.('sources')}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-[11px] font-medium text-foreground transition hover:bg-muted"
+              >
+                {copy.methodology.openSources} →
+              </button>
             </div>
           </section>
 
           <section className="border-l-2 border-amber-500/60 pl-3 text-xs text-muted-foreground">
             <strong className="font-medium text-foreground">{copy.methodology.limitations}</strong>{' '}{copy.methodology.limitationsBody}
           </section>
+            </>
+          )}
         </div>
 
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3 text-[10px] text-muted-foreground">

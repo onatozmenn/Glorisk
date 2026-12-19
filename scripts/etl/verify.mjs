@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { ECONOMIC_INDICATORS, GOVERNANCE_INDICATORS } from '../../src/lib/riskModel.js';
 import { parseEuDutyRate } from '../../src/lib/dutyRate.js';
 import { outlookValue } from '../../src/lib/outlook.js';
+import { hasCoordinates } from '../../src/lib/mapData.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DATA_DIR = path.join(ROOT, 'public', 'data');
@@ -49,17 +50,29 @@ for (const country of countries) {
   for (const point of country.trajectory) {
     check(point[1] >= 0 && point[1] <= 100, `${where}: trajectory value ${point[1]} out of range`);
   }
+  const coordinatesNull = country.latitude === null && country.longitude === null;
+  const coordinatesValid =
+    Number.isFinite(country.latitude) && Number.isFinite(country.longitude) &&
+    Math.abs(country.latitude) <= 90 && Math.abs(country.longitude) <= 180 &&
+    !(country.latitude === 0 && country.longitude === 0);
+  check(coordinatesNull || coordinatesValid, `${where}: invalid map coordinates`);
 }
 
 const duplicates = countries.length - new Set(countries.map((country) => country.id)).size;
 check(duplicates === 0, `${duplicates} duplicate country ids`);
 
 const scoredIds = new Set(countries.map((country) => country.id));
+const polygonIds = new Set(geometry.features.map((feature) => feature.id));
 const matched = geometry.features.filter((feature) => scoredIds.has(feature.id)).length;
 const matchRatio = matched / geometry.features.length;
 check(
   matchRatio >= MIN_GEOMETRY_MATCH,
   `only ${(matchRatio * 100).toFixed(1)}% of map polygons joined to a country record`,
+);
+const mapLocated = scored.filter((country) => polygonIds.has(country.id) || hasCoordinates(country)).length;
+check(
+  mapLocated >= scored.length - 10,
+  `only ${mapLocated}/${scored.length} scored countries can be placed on the map (polygon or coordinates)`,
 );
 
 const historyFiles = new Set(await fs.readdir(path.join(DATA_DIR, 'history')));
@@ -299,5 +312,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `[verify] ok: ${scored.length} scored countries, ${(matchRatio * 100).toFixed(1)}% of polygons joined, ${htsEntries.length} US and ${euEntries.length} EU tariff lines, ${outlookIds.length} IMF WEO countries, ${tradeFiles.length} UN Comtrade reporters`,
+  `[verify] ok: ${scored.length} scored countries, ${(matchRatio * 100).toFixed(1)}% of polygons joined, ${mapLocated}/${scored.length} map-located, ${htsEntries.length} US and ${euEntries.length} EU tariff lines, ${outlookIds.length} IMF WEO countries, ${tradeFiles.length} UN Comtrade reporters`,
 );
