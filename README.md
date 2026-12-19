@@ -48,6 +48,32 @@ be a line.
 
 ![The findings view: economic risk against governance risk](docs/screenshot-findings.png)
 
+## Beyond the score: outlook, trade and comparison
+
+A risk number alone does not decide a market entry. Two best-in-class open-data
+sources sit beside the score, clearly separated from the arithmetic:
+
+- **IMF World Economic Outlook** — latest estimates and the next WEO projections for
+  growth, inflation, unemployment, debt, fiscal balance, current account, GDP,
+  GDP per capita (PPP) and population. Context only; projections never enter the
+  score. The vintage (e.g. October 2026) and retrieval date travel with the data.
+- **UN Comtrade** — annual goods trade reported by national statistical
+  authorities (HS classification, TOTAL), per reporter's latest available year
+  from 2023 to 2025. World totals, balance and top export markets / import
+  sources are shown on the country panel; the report, simulator and comparison
+  view compute bilateral corridor flows, preferring the reporter's own figure and
+  labelling a partner-reported mirror when the direct figure is missing.
+
+Every country now also opens with a **three-line trajectory chart** (composite,
+economic, governance) reconstructed from the raw indicator history and the
+published reference distributions, an **IMF outlook table**, a **trade profile**
+with clickable partners, and an **Add to compare** action. Up to three countries
+can be compared side by side (risk profile, all twelve indicators, WEO outlook
+and UN Comtrade trade) in a URL-shareable comparison view (`?view=compare&cmp=DEU,TUR`).
+The map itself switches between composite, economic and governance layers
+(`?layer=governance`) with layer-specific quintile bands. A language switch
+(EN/TR) lives in the header, mobile ranking drawer and methodology footer.
+
 ## Does any of it hold up?
 
 A composite can be internally tidy and still measure nothing, so two independent
@@ -177,6 +203,10 @@ scripts/etl/
   build.mjs       scores 210 countries, writes public/data/*
   diagnostics.mjs redundancy and weight-sensitivity analysis
   validation.mjs  external checks against V-Dem and UCDP
+  euTariff.mjs    EUR-Lex Combined Nomenclature 2026 (EU conventional rates)
+  hts.mjs         USITC HTS export (US tariff lines)
+  outlook.mjs     IMF WEO DataMapper projections -> outlook.json
+  comtrade.mjs    UN Comtrade public preview -> trade/<ISO3>.json + trade/index.json
   verify.mjs      refuses to publish a broken dataset
 scripts/branding/
   build-icons.mjs renders the favicon and PNG icons from public/logo.svg
@@ -229,7 +259,11 @@ npm run lint
 npm run build
 
 npm run etl         # rebuild public/data from the World Bank API (~3 min)
-npm run etl:verify  # sanity check the generated datasets
+npm run etl:hts     # rebuild the US HTS tariff dataset
+npm run etl:eu      # rebuild the EU Combined Nomenclature dataset
+npm run etl:outlook # rebuild the IMF WEO outlook (~10 s)
+npm run etl:trade   # rebuild UN Comtrade goods trade (~10 min, rate-limited public API, cached)
+npm run etl:verify  # sanity check every generated dataset
 npm run icons       # regenerate favicon.ico and the PNG icons from the logo
 ```
 
@@ -284,9 +318,12 @@ always there.
 
 - [World Bank Open Data](https://data.worldbank.org) — macro-economic indicators
 - [Worldwide Governance Indicators](https://www.worldbank.org/en/publication/worldwide-governance-indicators) — governance scores, regions, income groups
+- [IMF World Economic Outlook](https://www.imf.org/en/Publications/WEO) (via the [IMF DataMapper API](https://www.imf.org/external/datamapper/api/v1)) — estimates and projections, context only, never part of the score
+- [UN Comtrade](https://comtradeplus.un.org/) (public preview API) — annual bilateral merchandise trade, goods, current USD; latest available year per reporter
+- [USITC Harmonized Tariff Schedule](https://hts.usitc.gov/) — US tariff lines
+- [EUR-Lex — Commission Implementing Regulation (EU) 2025/1926](https://eur-lex.europa.eu/eli/reg_impl/2025/1926/oj) — EU Combined Nomenclature 2026 conventional duties; [Access2Markets / TARIC](https://trade.ec.europa.eu/access-to-markets/en/home) for verification
 - [V-Dem](https://ourworldindata.org/grapher/rule-of-law-index) and [UCDP](https://ourworldindata.org/grapher/death-rate-in-armed-conflicts), via Our World in Data — external validation only, never part of the score
 - Basemap tiles © [Esri](https://www.esri.com) — Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS User Community
-- Flags from [flagcdn.com](https://flagcdn.com)
 
 ## Literature
 

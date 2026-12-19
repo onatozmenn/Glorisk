@@ -12,6 +12,8 @@
     "etl": "node scripts/etl/build.mjs",
     "etl:hts": "node scripts/etl/hts.mjs",
     "etl:eu": "node scripts/etl/euTariff.mjs",
+    "etl:outlook": "node scripts/etl/outlook.mjs",
+    "etl:trade": "node scripts/etl/comtrade.mjs",
     "etl:verify": "node scripts/etl/verify.mjs",
     "icons": "node scripts/branding/build-icons.mjs"
   },

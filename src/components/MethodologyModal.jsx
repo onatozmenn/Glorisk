@@ -1,6 +1,8 @@
 import { RISK_BANDS, ECONOMIC_INDICATORS, GOVERNANCE_INDICATORS } from '../lib/riskModel.js';
 import { LITERATURE, doiUrl } from '../lib/literature.js';
 import { formatDate } from '../lib/format.js';
+import { switchLanguage } from '../lib/locale.js';
+import { SOURCE_GROUPS, sourcesByGroup } from '../lib/sources.js';
 import { useI18n } from '../i18n.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog.jsx';
 
@@ -17,7 +19,10 @@ function IndicatorList({ title, definitions, note }) {
             <li key={definition.key} className="flex items-baseline justify-between gap-4 py-2.5">
               <span className="text-[13px] text-foreground/90">
                 {text.label}
-                <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">{text.description}</span>
+                <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
+                  {text.description}
+                  {definition.source ? ` · ${definition.source}` : ''}
+                </span>
               </span>
               <span className="shrink-0 whitespace-nowrap text-[10px] uppercase tracking-wider text-muted-foreground">
                 {definition.direction === 'higher-is-riskier' ? copy.methodology.higher : copy.methodology.lower}
@@ -43,7 +48,7 @@ function Diagnostic({ label, value, children }) {
 }
 
 export default function MethodologyModal({ open, meta, generatedAt, thresholds = [20, 40, 60, 80], onClose }) {
-  const { copy, bandLabel, literatureRole, sourceDescription, locale } = useI18n();
+  const { copy, bandLabel, literatureRole, sourceDescription, locale, language } = useI18n();
 
   const diagnostics = meta?.diagnostics;
   const sensitivity = diagnostics?.weightSensitivity;
@@ -147,21 +152,34 @@ export default function MethodologyModal({ open, meta, generatedAt, thresholds =
 
           <section>
             <h4 className="mb-2 text-[13px] font-semibold text-foreground">{copy.methodology.sources}</h4>
-            <ul className="space-y-1.5 text-[13px]">
-              {(meta?.sources ?? []).map((source) => (
-                <li key={source.url}>
-                  <a
-                    href={source.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-foreground/90 underline decoration-border underline-offset-4 transition hover:decoration-foreground"
-                  >
-                    {source.name}
-                  </a>
-                  <span className="text-muted-foreground"> — {sourceDescription(source.description)}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="space-y-4">
+              {SOURCE_GROUPS.map((group) => {
+                const sources = sourcesByGroup(group);
+                if (sources.length === 0) return null;
+                return (
+                  <div key={group}>
+                    <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                      {copy.methodology.sourceGroups[group]}
+                    </p>
+                    <ul className="space-y-1.5 text-[13px]">
+                      {sources.map((source) => (
+                        <li key={source.id}>
+                          <a
+                            href={source.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-foreground/90 underline decoration-border underline-offset-4 transition hover:decoration-foreground"
+                          >
+                            {source.name}
+                          </a>
+                          <span className="text-muted-foreground"> — {sourceDescription(source.description)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
           </section>
 
           <section className="border-l-2 border-amber-500/60 pl-3 text-xs text-muted-foreground">
@@ -169,8 +187,15 @@ export default function MethodologyModal({ open, meta, generatedAt, thresholds =
           </section>
         </div>
 
-        <footer className="border-t border-border px-5 py-3 text-[10px] text-muted-foreground">
-          {copy.methodology.footer(formatDate(generatedAt, locale), meta?.countryCount ?? 0, meta?.yearRange?.join('–'))}
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3 text-[10px] text-muted-foreground">
+          <span>{copy.methodology.footer(formatDate(generatedAt, locale), meta?.countryCount ?? 0, meta?.yearRange?.join('–'))}</span>
+          <button
+            type="button"
+            onClick={switchLanguage}
+            className="underline decoration-border underline-offset-2 hover:text-foreground"
+          >
+            {language === 'tr' ? 'English' : 'Türkçe'}
+          </button>
         </footer>
       </DialogContent>
     </Dialog>

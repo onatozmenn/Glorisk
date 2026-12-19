@@ -29,6 +29,7 @@ export const ECONOMIC_INDICATORS = [
     label: 'Inflation',
     unit: '%',
     direction: 'higher-is-riskier',
+    source: 'World Bank WDI',
     description: 'Consumer price inflation, annual %.',
   },
   {
@@ -37,6 +38,7 @@ export const ECONOMIC_INDICATORS = [
     label: 'GDP growth',
     unit: '%',
     direction: 'lower-is-riskier',
+    source: 'World Bank WDI',
     description: 'Real GDP growth, annual %.',
   },
   {
@@ -45,6 +47,7 @@ export const ECONOMIC_INDICATORS = [
     label: 'Unemployment',
     unit: '%',
     direction: 'higher-is-riskier',
+    source: 'World Bank WDI',
     description: 'Unemployment, % of total labour force (ILO estimate).',
   },
   {
@@ -53,6 +56,7 @@ export const ECONOMIC_INDICATORS = [
     label: 'Government debt',
     unit: '% of GDP',
     direction: 'higher-is-riskier',
+    source: 'World Bank WDI',
     description: 'Central government debt, total, % of GDP.',
   },
   {
@@ -61,6 +65,7 @@ export const ECONOMIC_INDICATORS = [
     label: 'Current account',
     unit: '% of GDP',
     direction: 'lower-is-riskier',
+    source: 'World Bank WDI',
     description: 'Current account balance, % of GDP.',
   },
   {
@@ -69,6 +74,7 @@ export const ECONOMIC_INDICATORS = [
     label: 'Reserves cover',
     unit: 'months of imports',
     direction: 'lower-is-riskier',
+    source: 'World Bank WDI',
     description: 'Total reserves in months of imports.',
   },
 ];
@@ -78,12 +84,12 @@ export const ECONOMIC_INDICATORS = [
  * governance score where higher means better governed.
  */
 export const GOVERNANCE_INDICATORS = [
-  { code: 'GOV_WGI_PV.SC', key: 'stability', label: 'Political stability', direction: 'lower-is-riskier', description: 'Political stability and absence of violence/terrorism.' },
-  { code: 'GOV_WGI_RL.SC', key: 'ruleOfLaw', label: 'Rule of law', direction: 'lower-is-riskier', description: 'Confidence in and compliance with the rules of society.' },
-  { code: 'GOV_WGI_CC.SC', key: 'corruption', label: 'Control of corruption', direction: 'lower-is-riskier', description: 'Extent to which public power is exercised for private gain.' },
-  { code: 'GOV_WGI_GE.SC', key: 'effectiveness', label: 'Government effectiveness', direction: 'lower-is-riskier', description: 'Quality of public services and policy implementation.' },
-  { code: 'GOV_WGI_VA.SC', key: 'voice', label: 'Voice and accountability', direction: 'lower-is-riskier', description: 'Freedom of expression, association and a free media.' },
-  { code: 'GOV_WGI_RQ.SC', key: 'regulation', label: 'Regulatory quality', direction: 'lower-is-riskier', description: 'Ability to formulate sound policies and regulations.' },
+  { code: 'GOV_WGI_PV.SC', key: 'stability', label: 'Political stability', direction: 'lower-is-riskier', source: 'Worldwide Governance Indicators', description: 'Political stability and absence of violence/terrorism.' },
+  { code: 'GOV_WGI_RL.SC', key: 'ruleOfLaw', label: 'Rule of law', direction: 'lower-is-riskier', source: 'Worldwide Governance Indicators', description: 'Confidence in and compliance with the rules of society.' },
+  { code: 'GOV_WGI_CC.SC', key: 'corruption', label: 'Control of corruption', direction: 'lower-is-riskier', source: 'Worldwide Governance Indicators', description: 'Extent to which public power is exercised for private gain.' },
+  { code: 'GOV_WGI_GE.SC', key: 'effectiveness', label: 'Government effectiveness', direction: 'lower-is-riskier', source: 'Worldwide Governance Indicators', description: 'Quality of public services and policy implementation.' },
+  { code: 'GOV_WGI_VA.SC', key: 'voice', label: 'Voice and accountability', direction: 'lower-is-riskier', source: 'Worldwide Governance Indicators', description: 'Freedom of expression, association and a free media.' },
+  { code: 'GOV_WGI_RQ.SC', key: 'regulation', label: 'Regulatory quality', direction: 'lower-is-riskier', source: 'Worldwide Governance Indicators', description: 'Ability to formulate sound policies and regulations.' },
 ];
 
 /**

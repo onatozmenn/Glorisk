@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { GitCompare, X } from 'lucide-react';
 
 import Sparkline from './Sparkline.jsx';
+import TrendChart from './TrendChart.jsx';
+import CountryOutlook from './CountryOutlook.jsx';
+import CountryTrade from './CountryTrade.jsx';
 import RegionalContext from './RegionalContext.jsx';
 import { loadHistory } from '../lib/dataClient.js';
 import { formatDecimal, formatValue } from '../lib/format.js';
@@ -22,7 +25,7 @@ function IndicatorRow({ definition, component, history, isGovernance }) {
   return (
     <li className="py-2.5">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[13px] text-foreground/90" title={text.description}>
+        <span className="text-[13px] text-foreground/90" title={`${text.description} · ${definition.source ?? ''}`}>
           {text.label}
         </span>
         <span className="flex items-baseline gap-2">
@@ -81,7 +84,17 @@ function Pillar({ title, pillar, definitions, history, isGovernance }) {
 }
 
 /** Remounted per country by the parent, so the loader starts from a clean slate. */
-export default function CountryPanel({ country, countries, onSelect, onClose }) {
+export default function CountryPanel({
+  country,
+  countries,
+  meta,
+  weights,
+  onSelect,
+  onClose,
+  inCompare = false,
+  compareDisabled = false,
+  onToggleCompare,
+}) {
   const { copy, bandLabel, confidence: confidenceText, regionLabel, incomeLabel, countryName, locale } = useI18n();
   const localizedName = countryName(country);
   const [history, setHistory] = useState(null);
@@ -112,9 +125,24 @@ export default function CountryPanel({ country, countries, onSelect, onClose }) 
             {country.incomeLevel ? ` · ${incomeLabel(country.incomeLevel)}` : ''}
           </p>
         </div>
-        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label={copy.country.close} className="-mr-1 -mt-1 text-muted-foreground hover:text-foreground">
-          <X />
-        </Button>
+        <div className="flex items-center">
+          {onToggleCompare && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onToggleCompare(country.id)}
+              disabled={!inCompare && compareDisabled}
+              aria-label={inCompare ? copy.compare.removeCountry(localizedName) : copy.compare.addCountry(localizedName)}
+              title={!inCompare && compareDisabled ? copy.compare.tooMany : inCompare ? copy.compare.removeCountry(localizedName) : copy.compare.addCountry(localizedName)}
+              className={`text-muted-foreground hover:text-foreground ${inCompare ? 'bg-muted text-foreground' : ''}`}
+            >
+              <GitCompare />
+            </Button>
+          )}
+          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label={copy.country.close} className="-mr-1 text-muted-foreground hover:text-foreground">
+            <X />
+          </Button>
+        </div>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -142,21 +170,36 @@ export default function CountryPanel({ country, countries, onSelect, onClose }) 
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <Sparkline points={country.trajectory} color={country.band?.color} width={120} height={28} ariaLabel={copy.country.trajectory} />
-            <div className="text-[11px] leading-tight text-muted-foreground">
-              {trend === null ? (
-                copy.country.noTrajectory
-              ) : (
-                <>
-                  <span className={trend > 0 ? 'text-rose-400' : 'text-emerald-400'}>
-                    {trend > 0 ? '+' : ''}
-                    {formatDecimal(trend, locale, 1)} {copy.country.points}
-                  </span>{' '}
-                  {copy.country.since} {country.trajectory[0][0]}
-                </>
-              )}
+          <div className="space-y-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.country.trajectory}</span>
+              <span className="text-[11px] leading-tight text-muted-foreground">
+                {trend === null ? (
+                  copy.country.noTrajectory
+                ) : (
+                  <>
+                    <span className={trend > 0 ? 'text-rose-400' : 'text-emerald-400'}>
+                      {trend > 0 ? '+' : ''}
+                      {formatDecimal(trend, locale, 1)} {copy.country.points}
+                    </span>{' '}
+                    {copy.country.since} {country.trajectory[0][0]}
+                  </>
+                )}
+              </span>
             </div>
+            {history && meta?.references && meta?.yearRange ? (
+              <div className="max-w-[420px]">
+                <TrendChart
+                  history={history}
+                  references={meta.references}
+                  weights={weights}
+                  fromYear={meta.yearRange[0]}
+                  toYear={meta.yearRange[1]}
+                />
+              </div>
+            ) : (
+              <div className="h-[132px] max-w-[420px]" aria-hidden="true" />
+            )}
           </div>
 
           <p className={`border-l-2 pl-2.5 text-[11px] leading-relaxed text-muted-foreground ${CONFIDENCE_STYLE[country.confidence]}`}>
@@ -166,6 +209,9 @@ export default function CountryPanel({ country, countries, onSelect, onClose }) 
 
         <Pillar title={copy.country.economic} pillar={country.economic} definitions={ECONOMIC_INDICATORS} history={history} />
         <Pillar title={copy.country.governance} pillar={country.governance} definitions={GOVERNANCE_INDICATORS} history={history} isGovernance />
+
+        <CountryOutlook iso3={country.id} />
+        <CountryTrade iso3={country.id} countries={countries} onSelect={onSelect} />
 
         <RegionalContext country={country} countries={countries} onSelect={onSelect} />
       </div>

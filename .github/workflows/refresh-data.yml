@@ -1,8 +1,9 @@
 name: Refresh risk data
 
-# Rebuilds the static datasets from the World Bank and GDELT APIs, commits any
-# change and redeploys the site. A push made with GITHUB_TOKEN does not trigger
-# other workflows, so the deploy is called explicitly.
+# Rebuilds the static datasets from the World Bank, IMF, UN Comtrade, USITC
+# and EUR-Lex sources, commits any change and redeploys the site. A push made
+# with GITHUB_TOKEN does not trigger other workflows, so the deploy is called
+# explicitly.
 on:
   schedule:
     - cron: '17 4 * * *'
@@ -33,6 +34,12 @@ jobs:
 
       - name: Rebuild the EU tariff dataset
         run: npm run etl:eu
+
+      - name: Rebuild the IMF WEO outlook
+        run: npm run etl:outlook
+
+      - name: Rebuild the UN Comtrade trade flows
+        run: npm run etl:trade
 
       - name: Sanity check the output
         run: node scripts/etl/verify.mjs

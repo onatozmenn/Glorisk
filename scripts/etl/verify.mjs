@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import { ECONOMIC_INDICATORS, GOVERNANCE_INDICATORS } from '../../src/lib/riskModel.js';
 import { parseEuDutyRate } from '../../src/lib/dutyRate.js';
+import { outlookValue } from '../../src/lib/outlook.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DATA_DIR = path.join(ROOT, 'public', 'data');
@@ -213,6 +214,84 @@ check(!euApples?.[2] && /Annex 2/.test(euApples?.[4] ?? ''), 'euTariffs.json: CN
 const euWine = euByCode.get('22051090');
 check(parseEuDutyRate(euWine?.[2]).adValorem === null, 'euTariffs.json: CN 22051090 specific duty must not be treated as ad valorem');
 
+// --- IMF World Economic Outlook context -------------------------------------
+// Projections are context only; every series must carry its year, unit and
+// WEO edition, and cover enough countries to be useful.
+
+const outlook = await readJson('outlook.json');
+const outlookCountries = outlook.countries ?? {};
+const outlookIds = Object.keys(outlookCountries);
+check(Boolean(outlook.generatedAt) && Number.isFinite(Date.parse(outlook.generatedAt)), 'outlook.json is missing a valid generatedAt');
+check(/World Economic Outlook/i.test(outlook.source?.name ?? ''), 'outlook.json is missing the IMF WEO source name');
+check(Boolean(outlook.source?.edition) && /(January|April|July|October)\s+\d{4}/.test(outlook.source.edition), 'outlook.json is missing the WEO edition');
+check(/^https:\/\//.test(outlook.source?.url ?? ''), 'outlook.json is missing the WEO source url');
+check(Number.isInteger(outlook.forecastFrom) && Number.isInteger(outlook.baseYear) && outlook.forecastFrom > outlook.baseYear, 'outlook.json has invalid base/forecast years');
+check(outlookIds.length >= 170, `outlook.json: only ${outlookIds.length} countries with WEO data`);
+const outlookIndicatorKeys = (outlook.indicators ?? []).map((indicator) => indicator.key);
+for (const key of ['growth', 'inflation', 'debt', 'fiscalBalance', 'currentAccount', 'gdp', 'gdpPerCapitaPpp', 'population']) {
+  check(outlookIndicatorKeys.includes(key), `outlook.json is missing the ${key} indicator`);
+}
+let outlookWithForecast = 0;
+for (const [iso, entry] of Object.entries(outlookCountries)) {
+  check(/^[A-Z]{3}$/.test(iso), `outlook.json: malformed ISO3 "${iso}"`);
+  check(entry && typeof entry === 'object', `outlook.json: ${iso} has no indicator object`);
+  for (const [key, series] of Object.entries(entry ?? {})) {
+    check(outlookIndicatorKeys.includes(key), `outlook.json: ${iso} carries unknown indicator "${key}"`);
+    check(Array.isArray(series) && series.length > 0, `outlook.json: ${iso}.${key} has no observations`);
+    for (const point of series ?? []) {
+      check(Array.isArray(point) && Number.isInteger(point[0]) && Number.isFinite(point[1]), `outlook.json: ${iso}.${key} has a malformed point`);
+    }
+  }
+  if (entry.growth?.some(([year]) => year >= outlook.forecastFrom)) outlookWithForecast += 1;
+}
+check(outlookWithForecast >= 160, `outlook.json: only ${outlookWithForecast} countries with projections from ${outlook.forecastFrom}`);
+const outlookSpot = outlookValue(outlook, 'TUR', 'growth', outlook.forecastFrom) ?? outlookValue(outlook, 'TUR', 'growth', outlook.baseYear);
+check(outlookSpot !== null && Math.abs(outlookSpot) < 50, 'outlook.json: Türkiye growth projection missing or implausible');
+const outlookGdp = outlookValue(outlook, 'DEU', 'gdp', outlook.forecastFrom);
+check(outlookGdp !== null && outlookGdp > 1000, 'outlook.json: Germany GDP level missing or implausible');
+
+// --- UN Comtrade goods trade ------------------------------------------------
+// Per-reporter files are generated from the UN Comtrade public preview API.
+// Values must be positive USD amounts tied to real country partners, and the
+// reporter set must be broad enough for a global product.
+
+const TRADE_DIR = path.join(DATA_DIR, 'trade');
+const tradeIndex = await readJson('trade/index.json');
+check(Boolean(tradeIndex.generatedAt) && Number.isFinite(Date.parse(tradeIndex.generatedAt)), 'trade/index.json is missing a valid generatedAt');
+check(/UN Comtrade/i.test(tradeIndex.source?.name ?? ''), 'trade/index.json is missing the UN Comtrade source name');
+check(/^https:\/\//.test(tradeIndex.source?.url ?? ''), 'trade/index.json is missing the UN Comtrade source url');
+check(Number.isInteger(tradeIndex.reporters) && tradeIndex.reporters >= 150, `trade/index.json: only ${tradeIndex.reporters} reporters`);
+check(Array.isArray(tradeIndex.available) && tradeIndex.available.length === tradeIndex.reporters, 'trade/index.json: missing available reporter manifest');
+const tradeFiles = (await fs.readdir(TRADE_DIR)).filter((file) => file.endsWith('.json') && file !== 'index.json');
+check(tradeFiles.length === tradeIndex.reporters, `trade: ${tradeFiles.length} files but index says ${tradeIndex.reporters} reporters`);
+let tradeEntries = 0;
+let tradeReportersWithBilateral = 0;
+for (const file of tradeFiles) {
+  const iso = file.slice(0, -5);
+  check(scoredIds.has(iso), `trade/${file}: reporter is not a country in the risk dataset`);
+  const trade = JSON.parse(await fs.readFile(path.join(TRADE_DIR, file), 'utf8'));
+  check(Number.isInteger(trade.year) && trade.year >= 2023 && trade.year <= 2025, `trade/${file}: invalid year`);
+  check(Number.isFinite(trade.world?.exports) && trade.world.exports > 0, `trade/${file}: invalid world exports`);
+  check(Number.isFinite(trade.world?.imports) && trade.world.imports > 0, `trade/${file}: invalid world imports`);
+  const flows = [0, 0];
+  for (const [index, flow] of ['exports', 'imports'].entries()) {
+    for (const [partner, value] of Object.entries(trade[flow] ?? {})) {
+      check(/^[A-Z]{3}$/.test(partner) && partner !== iso, `trade/${file}: malformed partner "${partner}"`);
+      check(scoredIds.has(partner), `trade/${file}: partner ${partner} is not in the country dataset`);
+      check(Number.isFinite(value) && value > 0, `trade/${file}: ${flow}.${partner} is not a positive USD amount`);
+      flows[index] += 1;
+    }
+  }
+  tradeEntries += flows[0] + flows[1];
+  if (flows[0] > 0 && flows[1] > 0) tradeReportersWithBilateral += 1;
+}
+check(tradeFiles.includes('TUR.json'), 'trade: missing Türkiye reporter file');
+check(tradeFiles.includes('DEU.json'), 'trade: missing Germany reporter file');
+check(tradeReportersWithBilateral >= 120, `trade: only ${tradeReportersWithBilateral} reporters have both export and import partner rows`);
+check(tradeEntries >= 10000, `trade: only ${tradeEntries} bilateral flow entries`);
+const turTrade = JSON.parse(await fs.readFile(path.join(TRADE_DIR, 'TUR.json'), 'utf8'));
+check(turTrade.world?.exports > 1e11 || turTrade.world?.imports > 1e11, 'trade/TUR.json: world trade totals implausibly small');
+
 if (failures.length > 0) {
   console.error(`[verify] ${failures.length} problem(s) found:`);
   for (const failure of failures) console.error(`  - ${failure}`);
@@ -220,5 +299,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `[verify] ok: ${scored.length} scored countries, ${(matchRatio * 100).toFixed(1)}% of polygons joined, ${htsEntries.length} US and ${euEntries.length} EU tariff lines`,
+  `[verify] ok: ${scored.length} scored countries, ${(matchRatio * 100).toFixed(1)}% of polygons joined, ${htsEntries.length} US and ${euEntries.length} EU tariff lines, ${outlookIds.length} IMF WEO countries, ${tradeFiles.length} UN Comtrade reporters`,
 );

@@ -14,6 +14,7 @@ import { formatDate, formatDecimal, formatPercentPoints, formatValue } from '../
 import { isEuMemberId } from '../lib/tariffRegimes.js';
 import { useI18n } from '../i18n.jsx';
 import HsCodePicker from './HsCodePicker.jsx';
+import { ReportContextSources, ReportOutlookTrade } from './ReportContext.jsx';
 import { Button } from './ui/button.jsx';
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from './ui/dialog.jsx';
 import { Input } from './ui/input.jsx';
@@ -101,7 +102,7 @@ function IndicatorTable({ title, definitions, pillar }) {
  * - never a plausible-looking placeholder.
  */
 export default function InvestmentReport({ open, countries = [], selectedId = null, generatedAt, onClose }) {
-  const { copy, countryName, bandLabel, confidence: confidenceText, regionLabel, incomeLabel, indicator, locale } = useI18n();
+  const { copy, countryName, bandLabel, confidence: confidenceText, indicator, locale } = useI18n();
 
   const firstId = countries[0]?.id ?? '';
   const [origin, setOrigin] = useState(countries.some((country) => country.id === 'TUR') ? 'TUR' : firstId);
@@ -277,10 +278,12 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
 
             {/* 02 Trade & diplomacy */}
             <Section number="02" title={copy.report.sections.trade}>
-              <p>{copy.report.regionLine(regionLabel(target.region), target.incomeLevel ? incomeLabel(target.incomeLevel) : '—')}</p>
-              <p className="border-l-2 border-amber-500 pl-3 text-[12px] text-neutral-700">
-                {copy.report.dataGap('UN Comtrade · WTO')}
-              </p>
+              <ReportOutlookTrade
+                originCountry={originCountry}
+                targetCountry={target}
+                originName={originName}
+                targetName={targetName}
+              />
             </Section>
 
             {/* 03 Tariffs, tax, regulation */}
@@ -327,6 +330,7 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
               <IndicatorTable title={copy.country.economic} definitions={ECONOMIC_INDICATORS} pillar={target.economic} />
               <IndicatorTable title={copy.country.governance} definitions={GOVERNANCE_INDICATORS} pillar={target.governance} />
               {weakest.length > 0 && <p>{copy.report.weakest(weakest.map((item) => indicator(item.definition).label).join(', '))}</p>}
+              <p className="text-[11px] leading-relaxed text-neutral-500">{copy.report.sectorSource}</p>
             </Section>
 
             {/* 05 Financial projections */}
@@ -430,6 +434,7 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
             <Section number="08" title={copy.report.sections.sources}>
               <ul className="list-disc space-y-0.5 pl-5 text-[12px]">
                 <li>{copy.report.sourcesData}</li>
+                <ReportContextSources />
                 <li>{copy.report.sourcesTariffs}</li>
                 <li>{copy.report.sourcesModel}</li>
                 <li>{copy.report.sourcesValidation}</li>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Calculator, Info, Layers, Lightbulb, List, Loader2, Search, TriangleAlert } from 'lucide-react';
+import { Calculator, Info, Languages, Layers, Lightbulb, List, Loader2, Search, TriangleAlert, X } from 'lucide-react';
 
+import CompareModal from './components/CompareModal.jsx';
 import CountryPanel from './components/CountryPanel.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import FindingsModal from './components/FindingsModal.jsx';
@@ -15,9 +16,11 @@ import SimulatorModal from './components/SimulatorModal.jsx';
 import WeightControl from './components/WeightControl.jsx';
 import { Button } from './components/ui/button.jsx';
 import { useRiskData } from './lib/useRiskData.js';
+import { buildMetricView } from './lib/metricView.js';
 import { useUrlState } from './lib/useUrlState.js';
 import { useMediaQuery } from './lib/useMediaQuery.js';
 import { formatDate } from './lib/format.js';
+import { switchLanguage } from './lib/locale.js';
 import { useI18n } from './i18n.jsx';
 
 function LoadingScreen() {
@@ -45,7 +48,7 @@ function ErrorScreen({ error }) {
 }
 
 export default function App() {
-  const { copy, locale, countryName } = useI18n();
+  const { copy, locale, language, countryName } = useI18n();
   const [urlState, setUrlState] = useUrlState();
   const [searchOpen, setSearchOpen] = useState(false);
   const [rankingOpen, setRankingOpen] = useState(false);
@@ -56,6 +59,7 @@ export default function App() {
   const findingsOpen = urlState.view === 'findings';
   const simulatorOpen = urlState.view === 'simulator';
   const reportOpen = urlState.view === 'report';
+  const compareOpen = urlState.view === 'compare';
   // Addressable so a view can be linked, but replaced rather than pushed: Back
   // should leave the site, not reopen a dialog.
   const openView = useCallback((view) => setUrlState({ view }, { replace: true }), [setUrlState]);
@@ -66,8 +70,19 @@ export default function App() {
     [urlState.economicWeight],
   );
 
-  const { status, countries, byId, geometry, meta, generatedAt, error, scoredCount, thresholds } = useRiskData(weights);
+  const { status, countries, byId, geometry, meta, generatedAt, error, thresholds } = useRiskData(weights);
+  const mapMetric = urlState.metric ?? 'composite';
+  const metricView = useMemo(() => buildMetricView(countries, mapMetric), [countries, mapMetric]);
+  const mapById = useMemo(() => new Map(metricView.countries.map((country) => [country.id, country])), [metricView]);
   const selected = urlState.countryId ? byId.get(urlState.countryId) : null;
+  const compareIds = useMemo(
+    () => (urlState.compare ?? []).filter((id) => byId.has(id)).slice(0, 3),
+    [urlState.compare, byId],
+  );
+  const compareCountries = useMemo(
+    () => compareIds.map((id) => byId.get(id)).filter(Boolean),
+    [compareIds, byId],
+  );
 
   const selectCountry = useCallback(
     (id) => {
@@ -79,27 +94,40 @@ export default function App() {
 
   const clearSelection = useCallback(() => setUrlState({ countryId: null }), [setUrlState]);
 
+  const toggleCompare = useCallback(
+    (id) => {
+      const current = urlState.compare ?? [];
+      if (current.includes(id)) setUrlState({ compare: current.filter((item) => item !== id) });
+      else if (current.length < 3) setUrlState({ compare: [...current, id] });
+    },
+    [setUrlState, urlState.compare],
+  );
+  const removeCompare = useCallback(
+    (id) => setUrlState({ compare: (urlState.compare ?? []).filter((item) => item !== id) }),
+    [setUrlState, urlState.compare],
+  );
+
   useEffect(() => {
     const onKeyDown = (event) => {
       const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target?.tagName);
       if ((event.key === 'k' && (event.metaKey || event.ctrlKey)) || (event.key === '/' && !typing)) {
         event.preventDefault();
         setSearchOpen(true);
-      } else if (event.key === 'Escape' && !searchOpen && !methodologyOpen && !findingsOpen && !simulatorOpen && !reportOpen) {
+      } else if (event.key === 'Escape' && !searchOpen && !methodologyOpen && !findingsOpen && !simulatorOpen && !reportOpen && !compareOpen) {
         if (rankingOpen) setRankingOpen(false);
         else if (urlState.countryId) clearSelection();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen, methodologyOpen, findingsOpen, simulatorOpen, reportOpen, rankingOpen, urlState.countryId, clearSelection]);
+  }, [searchOpen, methodologyOpen, findingsOpen, simulatorOpen, reportOpen, compareOpen, rankingOpen, urlState.countryId, clearSelection]);
 
   if (status === 'loading') return <LoadingScreen />;
   if (status === 'error') return <ErrorScreen error={error} />;
 
   const ranking = (
     <RankingPanel
-      countries={countries}
+      countries={metricView.countries}
       selectedId={urlState.countryId}
       bandFilter={urlState.band}
       onSelect={selectCountry}
@@ -115,8 +143,13 @@ export default function App() {
         key={selected.id}
         country={selected}
         countries={countries}
+        meta={meta}
+        weights={weights}
         onSelect={selectCountry}
         onClose={clearSelection}
+        inCompare={compareIds.includes(selected.id)}
+        compareDisabled={compareIds.length >= 3}
+        onToggleCompare={toggleCompare}
       />
     </ErrorBoundary>
   );
@@ -164,6 +197,17 @@ export default function App() {
           <Button variant="ghost" size="icon" onClick={() => openView('method')} aria-label={copy.app.methodology} title={copy.app.methodology}>
             <Info />
           </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={switchLanguage}
+            aria-label={copy.app.switchLanguage}
+            title={copy.app.switchLanguage}
+            className="hidden px-2 font-mono text-[11px] sm:inline-flex"
+          >
+            <Languages className="size-3.5" />
+            {language === 'tr' ? 'EN' : 'TR'}
+          </Button>
         </div>
       </header>
 
@@ -177,7 +221,7 @@ export default function App() {
         <main className="relative min-w-0 flex-1">
           <MapView
             geometry={geometry}
-            byId={byId}
+            byId={mapById}
             selectedId={urlState.countryId}
             bandFilter={urlState.band}
             basemap={basemap}
@@ -186,12 +230,49 @@ export default function App() {
           <div className="pointer-events-none absolute bottom-4 left-3 z-[900] sm:left-4">
             <Legend
               activeBand={urlState.band}
-              thresholds={thresholds}
+              thresholds={metricView.thresholds}
               onSelect={(band) => setUrlState({ band }, { replace: true })}
-              scoredCount={scoredCount}
-              totalCount={countries.length}
+              scoredCount={metricView.scoredCount}
+              totalCount={metricView.countries.length}
+              metric={mapMetric}
+              onMetricChange={(metric) => setUrlState({ metric, band: 'all' }, { replace: true })}
             />
           </div>
+          {compareCountries.length > 0 && (
+            <div className="pointer-events-none absolute left-3 top-3 z-[900] max-w-[calc(100%-1.5rem)] sm:left-4 sm:top-4">
+              <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-background/90 p-1.5 backdrop-blur-md">
+                {compareCountries.map((country) => (
+                  <span key={country.id} className="inline-flex items-center gap-0.5 rounded-md bg-muted/70 py-0.5 pl-2 pr-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => selectCountry(country.id)}
+                      className="max-w-28 truncate hover:underline"
+                    >
+                      {countryName(country)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeCompare(country.id)}
+                      aria-label={copy.compare.removeCountry(countryName(country))}
+                      className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() => openView('compare')}
+                  disabled={compareIds.length < 2}
+                  title={compareIds.length < 2 ? copy.compare.needTwo : undefined}
+                  className="border-border bg-transparent dark:bg-transparent"
+                >
+                  {copy.compare.tray(compareIds.length)}
+                </Button>
+              </div>
+            </div>
+          )}
         </main>
 
         {isDesktop && detail && <div className="w-[26rem] shrink-0 border-l border-border">{detail}</div>}
@@ -211,7 +292,18 @@ export default function App() {
             onMouseDown={(event) => event.stopPropagation()}
           >
             <div className="border-b border-border p-4">
-              <p className="mb-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.weight.blend}</p>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.weight.blend}</p>
+                <button
+                  type="button"
+                  onClick={switchLanguage}
+                  aria-label={copy.app.switchLanguage}
+                  className="inline-flex items-center gap-1 font-mono text-[10px] text-muted-foreground hover:text-foreground sm:hidden"
+                >
+                  <Languages className="size-3" />
+                  {language === 'tr' ? 'EN' : 'TR'}
+                </button>
+              </div>
               <WeightControl
                 value={urlState.economicWeight}
                 onChange={(value) => setUrlState({ economicWeight: value }, { replace: true })}
@@ -255,6 +347,15 @@ export default function App() {
         countries={countries}
         selectedId={urlState.countryId}
         generatedAt={generatedAt}
+        meta={meta}
+        onClose={closeView}
+      />
+      <CompareModal
+        open={compareOpen}
+        countries={compareCountries}
+        allCountries={countries}
+        generatedAt={generatedAt}
+        onRemove={removeCompare}
         onClose={closeView}
       />
 
