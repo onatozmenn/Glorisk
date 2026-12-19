@@ -21,6 +21,11 @@ const BASEMAPS = {
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
     labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
   },
+  // Turkish maps cannot use the English-embedded dark canvas; a label-free
+  // dark hillshade keeps the surface quiet while localized labels sit on top.
+  hillshade: {
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade_Dark/MapServer/tile/{z}/{y}/{x}',
+  },
   satellite: {
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
@@ -100,13 +105,28 @@ function MapPanes() {
 function CountryLabels({ byId, anchors, selectedId }) {
   const { countryName } = useI18n();
   const map = useMap();
-  const [zoom, setZoom] = useState(() => map.getZoom());
+  const [view, setView] = useState(() => {
+    const pixel = map.getPixelBounds();
+    return {
+      zoom: map.getZoom(),
+      bounds: { minX: pixel.min.x, minY: pixel.min.y, maxX: pixel.max.x, maxY: pixel.max.y },
+    };
+  });
 
   useEffect(() => {
-    const onZoomEnd = () => setZoom(map.getZoom());
-    map.on('zoomend', onZoomEnd);
+    const update = () => {
+      const pixel = map.getPixelBounds();
+      setView({
+        zoom: map.getZoom(),
+        bounds: { minX: pixel.min.x, minY: pixel.min.y, maxX: pixel.max.x, maxY: pixel.max.y },
+      });
+    };
+    update();
+    map.on('zoomend', update);
+    map.on('moveend', update);
     return () => {
-      map.off('zoomend', onZoomEnd);
+      map.off('zoomend', update);
+      map.off('moveend', update);
     };
   }, [map]);
 
@@ -129,8 +149,8 @@ function CountryLabels({ byId, anchors, selectedId }) {
   }, [byId, anchors, countryName]);
 
   const placed = useMemo(
-    () => layoutCountryLabels(entries, zoom, { selectedId }),
-    [entries, zoom, selectedId],
+    () => layoutCountryLabels(entries, view.zoom, { selectedId, bounds: view.bounds }),
+    [entries, view, selectedId],
   );
 
   return (
@@ -231,10 +251,12 @@ function MicrostateMarkers({ markers, byId, selectedId, bandFilter, onSelect, re
   );
 }
 
-export default function MapView({ geometry, byId, selectedId, bandFilter, basemap, onSelect }) {
+export default function MapView({ geometry, byId, selectedId, bandFilter, basemap, bottomInset = 0, onSelect }) {
   const { copy, countryName, bandLabel, language } = useI18n();
   const mapRef = useRef(null);
   const layerRef = useRef(null);
+  const bottomInsetRef = useRef(bottomInset);
+  bottomInsetRef.current = bottomInset;
   // MapContainer renders its children only once Leaflet is ready, so the layer
   // is not available during the parent's first round of effects.
   const [layerReady, setLayerReady] = useState(false);
@@ -287,26 +309,32 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
     });
   }, [byId, selectedId, bandFilter, onSelect, copy.country.noData, countryName, bandLabel, tooltipFor]);
 
-  const focusCountry = useCallback((iso3) => {
+  const focusCountry = useCallback((iso3, inset = bottomInsetRef.current ?? 0) => {
     const map = mapRef.current;
     if (!map || !iso3) return false;
+    const covered = inset > 0;
+    const duration = prefersReducedMotion() ? 0 : 1.1;
+    // When the mobile sheet covers the lower 68% of the map, asymmetric
+    // padding makes Leaflet centre the target in the visible strip above it.
+    const paddingTopLeft = [covered ? 28 : 60, covered ? 32 : 60];
+    const paddingBottomRight = [covered ? 28 : 60, inset + (covered ? 20 : 60)];
     let bounds = null;
     layerRef.current?.eachLayer((layer) => {
       if (layer.feature?.id === iso3 && typeof layer.getBounds === 'function') bounds = layer.getBounds();
     });
     if (bounds?.isValid?.()) {
-      map.flyToBounds(bounds, {
-        padding: [60, 60],
-        maxZoom: 5,
-        duration: prefersReducedMotion() ? 0 : 1.1,
-      });
+      map.flyToBounds(bounds, { paddingTopLeft, paddingBottomRight, maxZoom: 5, duration });
       return true;
     }
     // Microstates have no polygon: fly to their World Bank / OSM coordinates.
     const country = latest.current.byId.get(iso3);
     if (hasCoordinates(country)) {
-      map.flyTo([country.latitude, country.longitude], Math.max(map.getZoom(), 4), {
-        duration: prefersReducedMotion() ? 0 : 1.1,
+      const point = [country.latitude, country.longitude];
+      map.flyToBounds([point, point], {
+        paddingTopLeft,
+        paddingBottomRight,
+        maxZoom: Math.max(map.getZoom(), 4),
+        duration,
       });
       return true;
     }
@@ -349,10 +377,13 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
     map.flyTo(WORLD_CENTER, WORLD_ZOOM, { duration: prefersReducedMotion() ? 0 : 0.8 });
   };
 
-  const tiles = BASEMAPS[basemap] ?? BASEMAPS.dark;
-  const attribution = basemap === 'satellite'
-    ? `${copy.map.tiles} &copy; Esri &mdash; ${copy.map.source}: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community`
-    : `${copy.map.tiles} &copy; Esri &mdash; ${copy.map.source}: Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS User Community`;
+  const localizedDarkBase = language === 'tr' && basemap === 'dark';
+  const tiles = localizedDarkBase ? BASEMAPS.hillshade : BASEMAPS[basemap] ?? BASEMAPS.dark;
+  const attribution = localizedDarkBase
+    ? `${copy.map.tiles} &copy; Esri &mdash; ${copy.map.source}: Esri, Vantor, Airbus DS, USGS, NGA, NASA, CGIAR, N Robinson, NCEAS, NLS, OS, NMA, Geodatastyrelsen, Rijkswaterstaat, GSA, Geoland, FEMA, Intermap, and the GIS User Community`
+    : basemap === 'satellite'
+      ? `${copy.map.tiles} &copy; Esri &mdash; ${copy.map.source}: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community`
+      : `${copy.map.tiles} &copy; Esri &mdash; ${copy.map.source}: Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS User Community`;
 
   return (
     <div className="relative h-full w-full">
@@ -370,7 +401,7 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
         style={{ height: '100%', width: '100%', background: '#09090b' }}
       >
         <MapPanes />
-        <TileLayer url={tiles.url} attribution={attribution} />
+        <TileLayer url={tiles.url} attribution={attribution} className={localizedDarkBase ? 'glorisk-hillshade-base' : undefined} />
         {geometry && (
           <GeoJSON
             ref={attachLayer}

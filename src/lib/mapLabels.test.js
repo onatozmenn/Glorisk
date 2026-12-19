@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { labelAnchorsFromGeometry, layoutCountryLabels } from './mapLabels.js';
+import { projectToPixel } from './mapData.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const geometry = JSON.parse(fs.readFileSync(path.join(root, 'public/data/world.geo.json'), 'utf8'));
@@ -73,6 +74,19 @@ describe('mapLabels', () => {
     expect(selected.map((entry) => entry.id)).toContain('CUW');
     const regional = layoutCountryLabels(entries, 5);
     expect(regional.map((entry) => entry.id)).toEqual(expect.arrayContaining(['CUW', 'SXM', 'TUR']));
+  });
+
+  it('drops labels that would be clipped at the viewport edge unless selected', () => {
+    const entries = [
+      { id: 'USA', label: 'Amerika Birleşik Devletleri', latitude: 39, longitude: -98, area: 100 },
+      { id: 'TUR', label: 'Türkiye', latitude: 39, longitude: 35, area: 50 },
+    ];
+    // Narrow viewport around Turkey in projected pixels at zoom 2 (world 1024).
+    const center = projectToPixel(39, 35, 2);
+    const bounds = { minX: center.x - 80, minY: center.y - 60, maxX: center.x + 80, maxY: center.y + 60 };
+    const placed = layoutCountryLabels(entries, 2, { bounds });
+    expect(placed.map((entry) => entry.id)).toEqual(['TUR']);
+    expect(layoutCountryLabels(entries, 2, { bounds, selectedId: 'USA' })[0]).toMatchObject({ id: 'USA', selected: true });
   });
 
   it('falls back cleanly when anchors are missing or malformed', () => {

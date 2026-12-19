@@ -178,6 +178,10 @@ body {
 }
 
 /* Localized country labels rendered above the choropleth in Turkish maps. */
+.glorisk-hillshade-base {
+  filter: brightness(0.4) contrast(1.12) saturate(0);
+}
+
 .glorisk-country-label {
   width: 0 !important;
   height: 0 !important;
@@ -215,6 +219,10 @@ body {
 .glorisk-country-label.is-selected span {
   color: #fff;
   text-shadow: 0 1px 2px rgb(9 9 11 / 100%), 0 0 6px rgb(9 9 11 / 95%);
+}
+
+.glorisk-country-label.is-micro.is-selected span {
+  transform: translate(-50%, calc(-50% - 11px));
 }
 
 @media (prefers-reduced-motion: reduce) {

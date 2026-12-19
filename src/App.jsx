@@ -81,6 +81,13 @@ export default function App() {
   const [basemap, setBasemap] = useState('dark');
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const isWide = useMediaQuery('(min-width: 1280px)');
+  const [viewportHeight, setViewportHeight] = useState(() => (typeof window === 'undefined' ? 0 : window.innerHeight));
+
+  useEffect(() => {
+    const onResize = () => setViewportHeight(window.innerHeight);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   const methodologyOpen = urlState.view === 'method';
   const sourcesOpen = urlState.view === 'sources';
@@ -114,6 +121,11 @@ export default function App() {
     () => compareIds.map((id) => byId.get(id)).filter(Boolean),
     [compareIds, byId],
   );
+  // The mobile detail sheet is fixed at 68dvh from the bottom; tell the map how
+  // much of its viewport is covered so a selected country is centred in the
+  // visible strip above the sheet instead of behind it.
+  const mobileSheetOpen = !isDesktop && Boolean(selected) && !modalOpen;
+  const mobileBottomInset = mobileSheetOpen ? Math.round(viewportHeight * 0.68) : 0;
 
   const selectCountry = useCallback(
     (id) => {
@@ -260,6 +272,7 @@ export default function App() {
             selectedId={urlState.countryId}
             bandFilter={urlState.band}
             basemap={basemap}
+            bottomInset={mobileBottomInset}
             onSelect={selectCountry}
           />
           <div className="pointer-events-none absolute bottom-4 left-3 right-12 z-[900] sm:left-4 sm:right-14">
