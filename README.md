@@ -88,9 +88,12 @@ from World Bank country metadata, with the three territories it leaves blank
 (Channel Islands, Curaçao, Sint Maarten) completed from OpenStreetMap /
 Nominatim. That takes map coverage from 171 to **210 of 210 scored countries**;
 `verify.mjs` requires all scored countries to be locatable and checks coordinate
-validity on every run. Hovering a country shows its name, score, rank and band;
-two compact controls at the top right center the selected country and reset the
-view to the world.
+validity on every run. Markers that would collide at low zoom are fanned apart
+in screen space with hairline leaders back to their true coordinates, then
+settle onto their exact positions as the map zooms in, so every microstate stays
+individually hoverable and clickable on the world view. Hovering a country shows
+its name, score, rank and band; two compact controls at the top right center the
+selected country and reset the view to the world.
 
 Provenance is a first-class view: **Method & sources** has two tabs, and
 `?view=sources` opens the **Source library** directly. Every one of the 12

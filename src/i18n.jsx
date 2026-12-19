@@ -1,6 +1,8 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect } from 'react';
 
+import { localiseCountryName } from './lib/format.js';
+
 const LANGUAGE = new URLSearchParams(window.location.search).get('lang') === 'tr' ? 'tr' : 'en';
 
 const INDICATORS_TR = {
@@ -1104,11 +1106,7 @@ export function I18nProvider({ children }) {
     incomeLabel: (income) => language === 'tr' ? INCOME_TR[income] ?? income : income,
     countryName: (country) => {
       if (language !== 'tr' || !country?.iso2) return country?.name ?? '';
-      try {
-        return countryNames.of(country.iso2.toUpperCase()) ?? country.name;
-      } catch {
-        return country.name;
-      }
+      return localiseCountryName(country, countryNames);
     },
     validationLabel: (label) => language === 'tr' ? VALIDATION_TR[label] ?? label : label,
     literatureRole: (work) => language === 'tr' ? LITERATURE_ROLES_TR[work.id] ?? work.role : work.role,

@@ -1,6 +1,34 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { escapeHtml, hasCoordinates, mapTooltipHtml, markerGeometryFor, missingPolygonMarkers } from './mapData.js';
+import {
+  MARKER_MIN_GAP,
+  escapeHtml,
+  hasCoordinates,
+  layoutMarkerPositions,
+  mapTooltipHtml,
+  missingPolygonMarkers,
+  projectToPixel,
+} from './mapData.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const geometry = JSON.parse(fs.readFileSync(path.join(root, 'public/data/world.geo.json'), 'utf8'));
+const countries = JSON.parse(fs.readFileSync(path.join(root, 'public/data/countries.json'), 'utf8')).countries;
+const polygonIds = new Set(geometry.features.map((feature) => feature.id));
+const markers = missingPolygonMarkers(countries, polygonIds);
+
+function minPixelGap(positions, zoom) {
+  const points = positions.map((position) => projectToPixel(position.latitude, position.longitude, zoom));
+  let minimum = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < points.length; i += 1) {
+    for (let j = i + 1; j < points.length; j += 1) {
+      minimum = Math.min(minimum, Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y));
+    }
+  }
+  return minimum;
+}
 
 describe('mapData', () => {
   it('rejects missing, out-of-range and 0,0 placeholder coordinates', () => {
@@ -12,27 +40,15 @@ describe('mapData', () => {
   });
 
   it('keeps only locatable countries without a polygon', () => {
-    const countries = [
+    const sample = [
       { id: 'DEU', score: 30, latitude: 51.1, longitude: 10.4 },
       { id: 'SGP', score: 24.1, latitude: 1.29, longitude: 103.85 },
       { id: 'PSE', score: 63.8, latitude: null, longitude: null },
       { id: 'XKX', score: 59.9, latitude: 42.5, longitude: 20.9 },
       { id: 'NODATA', score: null, latitude: 12.1, longitude: -61.6 },
     ];
-    const markers = missingPolygonMarkers(countries, new Set(['DEU', 'XKX']));
-    expect(markers.map((country) => country.id)).toEqual(['SGP', 'NODATA']);
-  });
-
-  it('builds marker point geometry only for locatable countries', () => {
-    const collection = markerGeometryFor([
-      { id: 'SGP', name: 'Singapore', latitude: 1.29, longitude: 103.85 },
-      { id: 'CUW', name: 'Curacao', latitude: null, longitude: null },
-    ]);
-    expect(collection.features).toHaveLength(1);
-    expect(collection.features[0]).toMatchObject({
-      id: 'SGP',
-      geometry: { type: 'Point', coordinates: [103.85, 1.29] },
-    });
+    const result = missingPolygonMarkers(sample, new Set(['DEU', 'XKX']));
+    expect(result.map((country) => country.id)).toEqual(['SGP', 'NODATA']);
   });
 
   it('renders a richer escaped tooltip with score, rank and band', () => {
@@ -56,5 +72,45 @@ describe('mapData', () => {
     );
     expect(html).toBe('<strong>Taiwan</strong><span>No data</span>');
     expect(escapeHtml('<script>')).toBe('&lt;script&gt;');
+  });
+
+  it('spreads colliding markers apart at world zoom and keeps true anchors', () => {
+    const sample = [
+      { id: 'SXM', latitude: 18.0423736, longitude: -63.0549948 },
+      { id: 'KNA', latitude: 17.302, longitude: -62.7177 },
+      { id: 'CUW', latitude: 12.1176488, longitude: -68.9309263 },
+      { id: 'ABW', latitude: 12.5167, longitude: -70.0167 },
+      { id: 'CHI', latitude: 49.2123066, longitude: -2.1256 },
+    ];
+    const layout = layoutMarkerPositions(sample, 2);
+    expect(minPixelGap(layout, 2)).toBeGreaterThanOrEqual(MARKER_MIN_GAP - 0.01);
+    const sxm = layout.find((position) => position.id === 'SXM');
+    expect(sxm.displaced).toBe(true);
+    expect(sxm.anchorLatitude).toBeCloseTo(18.0423736, 5);
+    expect(sxm.anchorLongitude).toBeCloseTo(-63.0549948, 5);
+    expect(sxm.latitude).not.toBeCloseTo(18.0423736, 2);
+    expect(layout.find((position) => position.id === 'CHI').displaced).toBe(false);
+    // Input order must not change the layout.
+    expect(layoutMarkerPositions(sample.slice().reverse(), 2)).toEqual(layout);
+    // At street-level zoom the same markers no longer collide.
+    const near = layoutMarkerPositions(sample, 7);
+    expect(near.every((position) => !position.displaced)).toBe(true);
+  });
+
+  it('keeps every real microstate marker individually hoverable at low zoom', () => {
+    expect(markers).toHaveLength(38);
+    for (const zoom of [2, 3, 4, 5]) {
+      const layout = layoutMarkerPositions(markers, zoom);
+      expect(layout).toHaveLength(markers.length);
+      expect(minPixelGap(layout, zoom)).toBeGreaterThanOrEqual(MARKER_MIN_GAP - 0.01);
+    }
+    const world = layoutMarkerPositions(markers, 2);
+    for (const id of ['SXM', 'KNA', 'CUW', 'ABW', 'CHI']) {
+      const position = world.find((entry) => entry.id === id);
+      expect(position, `missing marker layout for ${id}`).toBeTruthy();
+      if (id !== 'CHI') expect(position.displaced).toBe(true);
+    }
+    const zoomed = layoutMarkerPositions(markers, 6);
+    expect(zoomed.every((position) => !position.displaced)).toBe(true);
   });
 });

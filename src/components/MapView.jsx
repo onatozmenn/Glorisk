@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { GeoJSON, MapContainer, TileLayer, ZoomControl, useMap } from 'react-leaflet';
-import { circleMarker, svg as createSvgRenderer } from 'leaflet';
+import { CircleMarker, GeoJSON, MapContainer, Polyline, TileLayer, Tooltip, ZoomControl, useMap } from 'react-leaflet';
+import { svg as createSvgRenderer } from 'leaflet';
 import { Globe2, LocateFixed } from 'lucide-react';
 
 import { useI18n } from '../i18n.jsx';
-import { hasCoordinates, mapTooltipHtml, markerGeometryFor, missingPolygonMarkers } from '../lib/mapData.js';
+import {
+  hasCoordinates,
+  layoutMarkerPositions,
+  mapTooltipHtml,
+  mapTooltipText,
+  missingPolygonMarkers,
+} from '../lib/mapData.js';
 
 const BASEMAPS = {
   dark: {
@@ -41,18 +47,19 @@ function computePolygonStyle(iso3, { byId, selectedId, bandFilter }) {
   };
 }
 
-function computeMarkerStyle(iso3, { byId, selectedId, bandFilter }) {
+function computeMarkerStyle(iso3, { byId, selectedId, bandFilter }, hovered = false) {
   const country = byId.get(iso3);
   const hasScore = country && country.score !== null;
   const dimmed = bandFilter !== 'all' && (!hasScore || country.band?.id !== bandFilter);
   const isSelected = selectedId === iso3;
+  const baseRadius = isSelected ? 5.5 : 3.6;
 
   return {
-    radius: isSelected ? 5.5 : 3.6,
+    radius: hovered ? baseRadius + (isSelected ? 0.8 : 1.2) : baseRadius,
     fillColor: hasScore ? country.band.color : NO_DATA_COLOR,
     fillOpacity: dimmed ? 0.16 : hasScore ? 0.96 : 0.55,
-    color: isSelected ? '#ffffff' : 'rgba(9, 9, 11, 0.92)',
-    weight: isSelected ? 2 : 0.9,
+    color: isSelected || hovered ? '#ffffff' : 'rgba(9, 9, 11, 0.92)',
+    weight: isSelected ? 2 : hovered ? 1.5 : 0.9,
     opacity: dimmed ? 0.3 : 1,
   };
 }
@@ -75,15 +82,86 @@ function MapPanes() {
   return null;
 }
 
+/**
+ * Clickable microstate markers with collision-aware layout. At low zoom,
+ * markers that would overlap are fanned apart in screen pixels with hairlines
+ * back to their true coordinates; as the map zooms in they settle onto their
+ * real positions. SVG is used in its own pane (not the shared canvas) so each
+ * marker, and not an empty canvas above the choropleth, receives pointer events.
+ */
+function MicrostateMarkers({ markers, byId, selectedId, bandFilter, onSelect, renderer }) {
+  const { copy, countryName, bandLabel } = useI18n();
+  const map = useMap();
+  const [zoom, setZoom] = useState(() => map.getZoom());
+  const [hoveredId, setHoveredId] = useState(null);
+
+  useEffect(() => {
+    const onZoomEnd = () => {
+      setZoom(map.getZoom());
+      setHoveredId(null);
+    };
+    map.on('zoomend', onZoomEnd);
+    return () => {
+      map.off('zoomend', onZoomEnd);
+    };
+  }, [map]);
+
+  const layout = useMemo(() => layoutMarkerPositions(markers, zoom), [markers, zoom]);
+
+  return (
+    <>
+      {layout.filter((position) => position.displaced).map((position) => (
+        <Polyline
+          key={`leg-${position.id}`}
+          positions={[[position.anchorLatitude, position.anchorLongitude], [position.latitude, position.longitude]]}
+          interactive={false}
+          pathOptions={{ color: '#a1a1aa', weight: 0.75, opacity: 0.38 }}
+        />
+      ))}
+      {layout.map((position) => {
+        const country = byId.get(position.id);
+        if (!country) return null;
+        const hovered = hoveredId === position.id;
+        const { radius, ...pathOptions } = computeMarkerStyle(position.id, { byId, selectedId, bandFilter }, hovered);
+        pathOptions.className = `microstate-marker microstate-${position.id}`;
+        const text = mapTooltipText(country, null, {
+          countryName,
+          bandLabel,
+          noData: copy.country.noData,
+        });
+        return (
+          <CircleMarker
+            key={position.id}
+            center={[position.latitude, position.longitude]}
+            radius={radius}
+            pathOptions={pathOptions}
+            pane="microstates"
+            renderer={renderer}
+            eventHandlers={{
+              click: () => onSelect(position.id),
+              mouseover: () => setHoveredId(position.id),
+              mouseout: () => setHoveredId((current) => (current === position.id ? null : current)),
+            }}
+          >
+            <Tooltip direction="top" offset={[0, -4]} opacity={1} className="glorisk-tooltip" sticky>
+              <strong>{text.name}</strong>
+              <span>{text.meta}</span>
+            </Tooltip>
+          </CircleMarker>
+        );
+      })}
+    </>
+  );
+}
+
 export default function MapView({ geometry, byId, selectedId, bandFilter, basemap, onSelect }) {
   const { copy, countryName, bandLabel, language } = useI18n();
   const mapRef = useRef(null);
   const layerRef = useRef(null);
-  const markerLayerRef = useRef(null);
-  const markerRendererRef = useRef(null);
   // MapContainer renders its children only once Leaflet is ready, so the layer
   // is not available during the parent's first round of effects.
   const [layerReady, setLayerReady] = useState(false);
+  const markerRenderer = useMemo(() => createSvgRenderer({ pane: 'microstates', padding: 0.5 }), []);
   // Leaflet event handlers are bound once, so they read the latest props from
   // here rather than from a stale closure.
   const latest = useRef({
@@ -104,15 +182,10 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
     () => missingPolygonMarkers([...byId.values()], polygonIds),
     [byId, polygonIds],
   );
-  const markerGeometry = useMemo(() => markerGeometryFor(markers), [markers]);
 
   const attachLayer = useCallback((layer) => {
     layerRef.current = layer;
     setLayerReady(Boolean(layer));
-  }, []);
-
-  const attachMarkerLayer = useCallback((layer) => {
-    markerLayerRef.current = layer;
   }, []);
 
   const tooltipFor = useCallback((iso3, feature) => {
@@ -129,11 +202,6 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
     layerRef.current?.eachLayer((layer) => {
       const iso3 = layer.feature?.id;
       layer.setStyle(computePolygonStyle(iso3, latest.current));
-      layer.setTooltipContent(tooltipFor(iso3, layer.feature));
-    });
-    markerLayerRef.current?.eachLayer((layer) => {
-      const iso3 = layer.feature?.id;
-      layer.setStyle(computeMarkerStyle(iso3, latest.current));
       layer.setTooltipContent(tooltipFor(iso3, layer.feature));
     });
   }, [byId, selectedId, bandFilter, onSelect, copy.country.noData, countryName, bandLabel, tooltipFor]);
@@ -153,7 +221,7 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
       });
       return true;
     }
-    // Microstates have no polygon: fly to their World Bank coordinates.
+    // Microstates have no polygon: fly to their World Bank / OSM coordinates.
     const country = latest.current.byId.get(iso3);
     if (hasCoordinates(country)) {
       map.flyTo([country.latitude, country.longitude], Math.max(map.getZoom(), 4), {
@@ -182,42 +250,6 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
         event.target.bringToFront();
       },
       mouseout: (event) => event.target.setStyle(computePolygonStyle(event.target.feature?.id, latest.current)),
-      click: (event) => {
-        const iso3 = event.target.feature?.id;
-        if (latest.current.byId.has(iso3)) latest.current.onSelect(iso3);
-      },
-    });
-  }, [tooltipFor]);
-
-  const pointToLayer = useCallback((feature, latlng) => {
-    // Markers use SVG in their own pane: canvas is one hit-test surface, so a
-    // second canvas above the choropleth would swallow polygon hover events.
-    // SVG only captures pointer events on the drawn circles themselves.
-    if (!markerRendererRef.current) {
-      markerRendererRef.current = createSvgRenderer({ pane: 'microstates', padding: 0.5 });
-    }
-    return circleMarker(latlng, {
-      ...computeMarkerStyle(feature.id, latest.current),
-      pane: 'microstates',
-      renderer: markerRendererRef.current,
-    });
-  }, []);
-
-  const onEachMarker = useCallback((feature, layer) => {
-    layer.bindTooltip(tooltipFor(feature.id, feature), {
-      sticky: true,
-      direction: 'top',
-      offset: [0, -4],
-      className: 'glorisk-tooltip',
-      opacity: 1,
-    });
-    layer.on({
-      mouseover: (event) => {
-        const base = computeMarkerStyle(event.target.feature?.id, latest.current);
-        event.target.setStyle({ ...base, radius: base.radius + 1.3, weight: 1.5, color: '#ffffff' });
-        event.target.bringToFront();
-      },
-      mouseout: (event) => event.target.setStyle(computeMarkerStyle(event.target.feature?.id, latest.current)),
       click: (event) => {
         const iso3 = event.target.feature?.id;
         if (latest.current.byId.has(iso3)) latest.current.onSelect(iso3);
@@ -267,11 +299,13 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
           />
         )}
         {markers.length > 0 && (
-          <GeoJSON
-            ref={attachMarkerLayer}
-            data={markerGeometry}
-            pointToLayer={pointToLayer}
-            onEachFeature={onEachMarker}
+          <MicrostateMarkers
+            markers={markers}
+            byId={byId}
+            selectedId={selectedId}
+            bandFilter={bandFilter}
+            onSelect={onSelect}
+            renderer={markerRenderer}
           />
         )}
         {language !== 'tr' && <TileLayer url={tiles.labels} pane="labels" />}

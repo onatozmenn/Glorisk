@@ -50,6 +50,22 @@ export function formatDate(iso, locale) {
   return date.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
+/** Localizes a country name via ISO2, falling back to the source name for non-ISO codes. */
+export function localiseCountryName(country, displayNames) {
+  if (!country) return '';
+  const code = country.iso2?.toUpperCase();
+  if (!code || !displayNames) return country.name ?? '';
+  try {
+    const localized = displayNames.of(code);
+    // World Bank custom codes such as Channel Islands ("JG") echo the code
+    // itself; keep the readable English/source name rather than showing "JG".
+    if (!localized || localized.toUpperCase() === code) return country.name ?? '';
+    return localized;
+  } catch {
+    return country.name ?? '';
+  }
+}
+
 /** Removes diacritics so that "Turkiye" also matches "Türkiye". */
 export function normalise(text) {
   return text
