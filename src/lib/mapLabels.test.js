@@ -3,7 +3,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { labelAnchorsFromGeometry, layoutCountryLabels } from './mapLabels.js';
+import {
+  HYDRO_LABELS,
+  labelAnchorsFromGeometry,
+  layoutCountryLabels,
+  layoutHydroLabels,
+} from './mapLabels.js';
 import { projectToPixel } from './mapData.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -87,6 +92,70 @@ describe('mapLabels', () => {
     const placed = layoutCountryLabels(entries, 2, { bounds });
     expect(placed.map((entry) => entry.id)).toEqual(['TUR']);
     expect(layoutCountryLabels(entries, 2, { bounds, selectedId: 'USA' })[0]).toMatchObject({ id: 'USA', selected: true });
+  });
+
+  it('documents Turkish seas with plausible open-water coordinates', () => {
+    const byId = new Map(HYDRO_LABELS.map((entry) => [entry.id, entry]));
+    const required = ['Karadeniz', 'Akdeniz', 'Ege Denizi', 'Hazar Denizi'];
+    for (const label of required) {
+      expect(HYDRO_LABELS.some((entry) => entry.label === label), `missing ${label}`).toBe(true);
+    }
+    const inBox = (id, minLat, maxLat, minLon, maxLon) => {
+      const entry = byId.get(id);
+      expect(entry).toBeTruthy();
+      expect(entry.latitude).toBeGreaterThanOrEqual(minLat);
+      expect(entry.latitude).toBeLessThanOrEqual(maxLat);
+      expect(entry.longitude).toBeGreaterThanOrEqual(minLon);
+      expect(entry.longitude).toBeLessThanOrEqual(maxLon);
+    };
+    inBox('black-sea', 41, 46, 28, 42);
+    inBox('mediterranean', 30, 38, 10, 30);
+    inBox('aegean', 35.5, 41, 22, 28);
+    inBox('caspian', 37, 47, 47, 55);
+    for (const entry of HYDRO_LABELS) expect(['ocean', 'sea']).toContain(entry.kind);
+  });
+
+  it('places Turkish hydro labels without overlapping each other or occupied country labels', () => {
+    for (const zoom of [2, 3, 4, 5]) {
+      const placed = layoutHydroLabels(HYDRO_LABELS, zoom);
+      expect(placed.length).toBeGreaterThanOrEqual(4);
+      for (let i = 0; i < placed.length; i += 1) {
+        for (let j = i + 1; j < placed.length; j += 1) {
+          expect(overlaps(placed[i], placed[j]), `water overlap ${placed[i].label}/${placed[j].label}`).toBe(false);
+        }
+      }
+    }
+    // Zoom 4 has room for the four core Turkish seas.
+    const world = layoutHydroLabels(HYDRO_LABELS, 4);
+    expect(world.map((entry) => entry.label)).toEqual(
+      expect.arrayContaining(['Karadeniz', 'Akdeniz', 'Ege Denizi', 'Hazar Denizi']),
+    );
+    // An occupied country box blocks any water label that would collide with it.
+    const blackSea = layoutHydroLabels(HYDRO_LABELS, 4).find((entry) => entry.id === 'black-sea');
+    const blocked = layoutHydroLabels(HYDRO_LABELS, 4, {
+      occupied: [{ left: blackSea.left - 1, right: blackSea.right + 1, top: blackSea.top - 1, bottom: blackSea.bottom + 1 }],
+    });
+    expect(blocked.map((entry) => entry.id)).not.toContain('black-sea');
+    for (const entry of blocked) {
+      expect(entry.right <= blackSea.left - 1 || entry.left >= blackSea.right + 1 || entry.bottom <= blackSea.top - 1 || entry.top >= blackSea.bottom + 1).toBe(true);
+    }
+  });
+
+  it('culls hydro labels to the viewport and reveals smaller seas with zoom', () => {
+    const center = projectToPixel(39, 35, 4);
+    const bounds = { minX: center.x - 350, minY: center.y - 425, maxX: center.x + 350, maxY: center.y + 425 };
+    const visible = layoutHydroLabels(HYDRO_LABELS, 4, { bounds });
+    const labels = visible.map((entry) => entry.label);
+    expect(labels).toEqual(expect.arrayContaining(['Karadeniz', 'Akdeniz', 'Ege Denizi', 'Hazar Denizi']));
+    expect(labels).not.toContain('Büyük Okyanus');
+    expect(labels).not.toContain('Hint Okyanusu');
+    for (const entry of visible) {
+      expect(entry.left).toBeGreaterThanOrEqual(bounds.minX + 2);
+      expect(entry.right).toBeLessThanOrEqual(bounds.maxX - 2);
+    }
+    // Marmara is reserved for closer zoom levels.
+    expect(layoutHydroLabels(HYDRO_LABELS, 3).map((entry) => entry.id)).not.toContain('sea-of-marmara');
+    expect(layoutHydroLabels(HYDRO_LABELS, 4).map((entry) => entry.id)).toContain('sea-of-marmara');
   });
 
   it('falls back cleanly when anchors are missing or malformed', () => {

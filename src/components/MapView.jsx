@@ -12,7 +12,7 @@ import {
   mapTooltipText,
   missingPolygonMarkers,
 } from '../lib/mapData.js';
-import { labelAnchorsFromGeometry, layoutCountryLabels } from '../lib/mapLabels.js';
+import { HYDRO_LABELS, labelAnchorsFromGeometry, layoutCountryLabels, layoutHydroLabels } from '../lib/mapLabels.js';
 
 const BASEMAPS = {
   dark: {
@@ -152,9 +152,31 @@ function CountryLabels({ byId, anchors, selectedId }) {
     () => layoutCountryLabels(entries, view.zoom, { selectedId, bounds: view.bounds }),
     [entries, view, selectedId],
   );
+  const waters = useMemo(
+    () => layoutHydroLabels(HYDRO_LABELS, view.zoom, { bounds: view.bounds, occupied: placed }),
+    [view, placed],
+  );
 
   return (
     <>
+      {waters.map((label) => {
+        const icon = divIcon({
+          className: `glorisk-water-label${label.kind === 'ocean' ? ' is-ocean' : ''}`,
+          html: `<span>${escapeHtml(label.label)}</span>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        });
+        return (
+          <Marker
+            key={label.id}
+            position={[label.latitude, label.longitude]}
+            icon={icon}
+            pane="country-labels"
+            interactive={false}
+            keyboard={false}
+          />
+        );
+      })}
       {placed.map((label) => {
         const classes = `glorisk-country-label${label.selected ? ' is-selected' : ''}${label.micro ? ' is-micro' : ''}`;
         const icon = divIcon({
@@ -401,7 +423,12 @@ export default function MapView({ geometry, byId, selectedId, bandFilter, basema
         style={{ height: '100%', width: '100%', background: '#09090b' }}
       >
         <MapPanes />
-        <TileLayer url={tiles.url} attribution={attribution} className={localizedDarkBase ? 'glorisk-hillshade-base' : undefined} />
+        <TileLayer
+          key={localizedDarkBase ? 'hillshade' : basemap}
+          url={tiles.url}
+          attribution={attribution}
+          className={localizedDarkBase ? 'glorisk-hillshade-base' : undefined}
+        />
         {geometry && (
           <GeoJSON
             ref={attachLayer}
