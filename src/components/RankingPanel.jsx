@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Lightbulb, Search } from 'lucide-react';
 
 import Sparkline from './Sparkline.jsx';
+import { Button } from './ui/button.jsx';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select.jsx';
 import { useI18n } from '../i18n.jsx';
 
 export default function RankingPanel({
@@ -26,6 +28,11 @@ export default function RankingPanel({
     [countries],
   );
 
+  const regionItems = useMemo(
+    () => [{ value: 'all', label: copy.ranking.allRegions }, ...regions.map((name) => ({ value: name, label: regionLabel(name) }))],
+    [regions, copy.ranking.allRegions, regionLabel],
+  );
+
   const rows = useMemo(() => {
     return countries
       .filter((country) => country.score !== null)
@@ -38,7 +45,7 @@ export default function RankingPanel({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="space-y-3 border-b border-white/10 p-4">
+      <div className="space-y-3 border-b border-border p-4">
         <button
           type="button"
           onClick={onOpenFindings}
@@ -46,56 +53,57 @@ export default function RankingPanel({
         >
           <Lightbulb size={15} className="mt-0.5 shrink-0 text-amber-400" />
           <span className="min-w-0">
-            <span className="block text-[12px] font-medium leading-snug text-white">
+            <span className="block text-[12px] font-medium leading-snug text-foreground">
               {copy.ranking.finding}
               {pillarCorrelation !== undefined && pillarCorrelation !== null && (
                 <span className="font-mono text-sky-300"> (r {pillarCorrelation})</span>
               )}
             </span>
-            <span className="mt-0.5 block text-[11px] text-neutral-400 group-hover:text-neutral-300">
+            <span className="mt-0.5 block text-[11px] text-muted-foreground group-hover:text-foreground/80">
               {copy.ranking.seeData}
             </span>
           </span>
         </button>
 
-        <button
-          type="button"
+        <Button
+          variant="outline"
           onClick={onOpenSearch}
-          className="flex w-full items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-neutral-400 transition hover:border-white/20 hover:text-neutral-200"
+          className="w-full justify-between font-normal text-muted-foreground"
         >
-          <Search size={15} />
-          <span className="flex-1 text-left">{copy.ranking.search}</span>
-          <kbd className="rounded bg-white/10 px-1.5 py-0.5 font-sans text-[10px] text-neutral-400">Ctrl K</kbd>
-        </button>
+          <span className="flex items-center gap-2">
+            <Search />
+            {copy.ranking.search}
+          </span>
+          <kbd className="rounded bg-muted px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground">Ctrl K</kbd>
+        </Button>
 
         <div className="flex gap-2">
-          <select
-            value={region}
-            onChange={(event) => setRegion(event.target.value)}
-            aria-label={copy.ranking.regionFilter}
-            className="min-w-0 flex-1 rounded-lg border border-white/10 bg-neutral-900 px-2 py-1.5 text-xs text-neutral-300 outline-none focus:border-sky-500"
-          >
-            <option value="all">{copy.ranking.allRegions}</option>
-            {regions.map((name) => (
-              <option key={name} value={name}>
-                {regionLabel(name)}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
+          <Select value={region} onValueChange={setRegion} items={regionItems}>
+            <SelectTrigger className="min-w-0 flex-1" aria-label={copy.ranking.regionFilter}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {regionItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            variant="outline"
+            size="icon"
             onClick={() => setSort(sort === 'riskiest' ? 'safest' : 'riskiest')}
             title={sorts[sort].label}
             aria-label={copy.ranking.sortedBy(sorts[sort].label)}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-neutral-300 transition hover:border-white/20 hover:text-white"
           >
-            <SortIcon size={14} />
-          </button>
+            <SortIcon />
+          </Button>
         </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto" role="listbox" aria-label={copy.ranking.aria}>
-        {rows.length === 0 && <p className="p-6 text-center text-sm text-neutral-500">{copy.ranking.empty}</p>}
+        {rows.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">{copy.ranking.empty}</p>}
         {rows.map((country) => {
           const isSelected = country.id === selectedId;
           return (
@@ -106,20 +114,20 @@ export default function RankingPanel({
               aria-selected={isSelected}
               onClick={() => onSelect(country.id)}
               className={`flex w-full items-center gap-3 border-l-2 px-4 py-2.5 text-left transition ${
-                isSelected ? 'border-l-white bg-white/10' : 'border-l-transparent hover:bg-white/5'
+                isSelected ? 'border-l-foreground bg-muted' : 'border-l-transparent hover:bg-muted/50'
               }`}
             >
-              <span className="w-7 shrink-0 font-mono text-[11px] text-neutral-600">#{country.rank}</span>
+              <span className="w-7 shrink-0 font-mono text-[11px] text-muted-foreground">#{country.rank}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
-                  <span className="truncate text-sm text-white">{countryName(country)}</span>
+                  <span className="truncate text-sm text-foreground">{countryName(country)}</span>
                   {country.confidence === 'low' && (
                     <span title={copy.ranking.limited} className="shrink-0 text-[10px] text-amber-400">
                       ●
                     </span>
                   )}
                 </span>
-                <span className="block truncate text-[11px] text-neutral-500">{regionLabel(country.region)}</span>
+                <span className="block truncate text-[11px] text-muted-foreground">{regionLabel(country.region)}</span>
               </span>
               <Sparkline
                 points={country.trajectory}
