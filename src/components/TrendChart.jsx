@@ -39,7 +39,9 @@ function TrendTooltip({ active, payload, label }) {
 /**
  * Composite, economic and governance trajectories reconstructed from raw
  * indicator history and the published reference distributions. Recharts drives
- * the interactive line chart: crosshair, shared tooltip and responsive sizing.
+ * the interactive line chart: crosshair, shared tooltip, responsive sizing and
+ * keyboard navigation through its accessibility layer. A collapsible table
+ * mirrors every plotted value for screen readers and exact lookup.
  */
 export default function TrendChart({ history, references, weights, fromYear, toYear }) {
   const { copy, locale } = useI18n();
@@ -61,6 +63,14 @@ export default function TrendChart({ history, references, weights, fromYear, toY
   const latest = series[series.length - 1];
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const fmt = (value) => (value === null ? '—' : number.format(value));
+  const summary = copy.chartA11y.trend(
+    minYear,
+    maxYear,
+    latest.year,
+    fmt(latest.composite),
+    fmt(latest.economic),
+    fmt(latest.governance),
+  );
 
   return (
     <div className="mt-3 max-w-[420px]">
@@ -78,13 +88,15 @@ export default function TrendChart({ history, references, weights, fromYear, toY
         </span>
       </div>
 
-      <div
-        className="h-[168px] w-full"
-        role="img"
-        aria-label={copy.country.trajectoryAria(minYear, maxYear)}
-      >
+      <div className="h-[168px] w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={series} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <LineChart
+            data={series}
+            margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+            title={copy.country.trajectory}
+            desc={summary}
+            aria-label={summary}
+          >
             <CartesianGrid stroke={CHART.grid} vertical={false} />
             <XAxis
               dataKey="year"
@@ -123,6 +135,38 @@ export default function TrendChart({ history, references, weights, fromYear, toY
           </LineChart>
         </ResponsiveContainer>
       </div>
+
+      <details className="mt-1.5 text-[10px] text-muted-foreground">
+        <summary className="cursor-pointer select-none py-0.5 hover:text-foreground">
+          {copy.chartA11y.dataTable(series.length)}
+        </summary>
+        <div className="mt-1.5 max-h-44 overflow-auto rounded-md border border-border">
+          <table className="w-full border-separate border-spacing-0 text-left text-[10px]">
+            <thead className="sticky top-0 z-10 bg-popover">
+              <tr>
+                <th scope="col" className="px-2 py-1.5 font-medium text-muted-foreground">{copy.chartA11y.year}</th>
+                {SERIES.map((item) => (
+                  <th key={item.key} scope="col" className="px-2 py-1.5 text-right font-medium text-muted-foreground">
+                    {copy.map.metrics[item.key]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {series.map((point) => (
+                <tr key={point.year} className="border-t border-border/50">
+                  <th scope="row" className="border-t border-border/50 px-2 py-1 font-mono font-normal text-foreground/80">{point.year}</th>
+                  {SERIES.map((item) => (
+                    <td key={item.key} className="border-t border-border/50 px-2 py-1 text-right font-mono text-foreground/75">
+                      {fmt(point[item.key])}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </div>
   );
 }
