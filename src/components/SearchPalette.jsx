@@ -58,6 +58,9 @@ export default function SearchPalette({ countries, onSelect, onClose }) {
     }
   };
 
+  const activeCountry = results[highlighted];
+  const activeId = activeCountry ? `search-option-${activeCountry.id}` : undefined;
+
   return (
     <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogContent showCloseButton={false} className="max-w-[calc(100%-1.5rem)] gap-0 overflow-hidden p-0 sm:max-w-lg">
@@ -73,19 +76,32 @@ export default function SearchPalette({ countries, onSelect, onClose }) {
               setHighlighted(0);
             }}
             onKeyDown={onKeyDown}
+            role="combobox"
+            aria-expanded="true"
+            aria-autocomplete="list"
+            aria-controls="search-results"
+            aria-activedescendant={activeId}
+            autoComplete="off"
+            spellCheck={false}
             placeholder={copy.search.placeholder}
             aria-label={copy.search.input}
             className="h-11 border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0 dark:bg-transparent"
           />
         </div>
 
-        <ul ref={listRef} className="max-h-80 overflow-y-auto py-1.5" role="listbox" aria-label={copy.search.results}>
+        <p className="sr-only" role="status" aria-live="polite">
+          {results.length === 0 ? copy.search.empty(query) : copy.search.resultsCount(results.length)}
+        </p>
+
+        <ul id="search-results" ref={listRef} className="max-h-80 overflow-y-auto py-1.5" role="listbox" aria-label={copy.search.results}>
           {results.length === 0 && <li className="px-4 py-6 text-center text-sm text-muted-foreground">{copy.search.empty(query)}</li>}
           {results.map((country, index) => (
             <li key={country.id} role="presentation">
               <button
+                id={`search-option-${country.id}`}
                 type="button"
                 role="option"
+                tabIndex={-1}
                 aria-selected={index === highlighted}
                 data-highlighted={index === highlighted}
                 onMouseEnter={() => setHighlighted(index)}

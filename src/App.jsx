@@ -1,18 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Calculator, Info, Languages, Layers, Lightbulb, List, Loader2, Search, TriangleAlert, X } from 'lucide-react';
 
-import CompareModal from './components/CompareModal.jsx';
-import CountryPanel from './components/CountryPanel.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
-import FindingsModal from './components/FindingsModal.jsx';
-import InvestmentReport from './components/InvestmentReport.jsx';
 import Legend from './components/Legend.jsx';
 import Logo from './components/Logo.jsx';
 import MapView from './components/MapView.jsx';
-import MethodologyModal from './components/MethodologyModal.jsx';
 import RankingPanel from './components/RankingPanel.jsx';
-import SearchPalette from './components/SearchPalette.jsx';
-import SimulatorModal from './components/SimulatorModal.jsx';
 import WeightControl from './components/WeightControl.jsx';
 import WorldOverview from './components/WorldOverview.jsx';
 import { Button } from './components/ui/button.jsx';
@@ -24,12 +17,44 @@ import { formatDate } from './lib/format.js';
 import { switchLanguage } from './lib/locale.js';
 import { useI18n } from './i18n.jsx';
 
+// Dialogs and the country detail load on demand so the first map paint only
+// ships the shell, the map and the data needed to colour it.
+const CompareModal = lazy(() => import('./components/CompareModal.jsx'));
+const CountryPanel = lazy(() => import('./components/CountryPanel.jsx'));
+const FindingsModal = lazy(() => import('./components/FindingsModal.jsx'));
+const InvestmentReport = lazy(() => import('./components/InvestmentReport.jsx'));
+const MethodologyModal = lazy(() => import('./components/MethodologyModal.jsx'));
+const SearchPalette = lazy(() => import('./components/SearchPalette.jsx'));
+const SimulatorModal = lazy(() => import('./components/SimulatorModal.jsx'));
+
 function LoadingScreen() {
   const { copy } = useI18n();
   return (
     <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
       <Loader2 className="animate-spin text-sky-400" size={28} />
       <p className="text-sm">{copy.app.loading}</p>
+    </div>
+  );
+}
+
+function ModalLoading() {
+  const { copy } = useI18n();
+  return (
+    <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-black/50" role="status" aria-live="polite">
+      <Loader2 className="animate-spin text-muted-foreground" size={20} />
+      <span className="sr-only">{copy.app.loading}</span>
+    </div>
+  );
+}
+
+function PanelLoading() {
+  const { copy } = useI18n();
+  return (
+    <div className="flex h-full flex-col gap-4 p-4" role="status" aria-live="polite">
+      <div className="h-4 w-2/5 animate-pulse rounded bg-muted" />
+      <div className="h-3 w-3/5 animate-pulse rounded bg-muted/70" />
+      <div className="mt-4 h-24 w-full animate-pulse rounded-lg bg-muted/40" />
+      <span className="sr-only">{copy.app.loading}</span>
     </div>
   );
 }
@@ -145,20 +170,22 @@ export default function App() {
 
   const detail = selected && !modalOpen && (
     <ErrorBoundary>
-      <CountryPanel
-        key={selected.id}
-        country={selected}
-        countries={countries}
-        meta={meta}
-        weights={weights}
-        thresholds={thresholds}
-        onSelect={selectCountry}
-        onClose={clearSelection}
-        onOpenReport={() => openView('report')}
-        inCompare={compareIds.includes(selected.id)}
-        compareDisabled={compareIds.length >= 3}
-        onToggleCompare={toggleCompare}
-      />
+      <Suspense fallback={<PanelLoading />}>
+        <CountryPanel
+          key={selected.id}
+          country={selected}
+          countries={countries}
+          meta={meta}
+          weights={weights}
+          thresholds={thresholds}
+          onSelect={selectCountry}
+          onClose={clearSelection}
+          onOpenReport={() => openView('report')}
+          inCompare={compareIds.includes(selected.id)}
+          compareDisabled={compareIds.length >= 3}
+          onToggleCompare={toggleCompare}
+        />
+      </Suspense>
     </ErrorBoundary>
   );
 
@@ -365,49 +392,71 @@ export default function App() {
       )}
 
       {searchOpen && (
-        <SearchPalette countries={countries} onSelect={selectCountry} onClose={() => setSearchOpen(false)} />
+        <Suspense fallback={<ModalLoading />}>
+          <SearchPalette countries={countries} onSelect={selectCountry} onClose={() => setSearchOpen(false)} />
+        </Suspense>
       )}
-      <MethodologyModal
-        open={methodologyOpen || sourcesOpen}
-        tab={sourcesOpen ? 'sources' : 'method'}
-        meta={meta}
-        generatedAt={generatedAt}
-        thresholds={thresholds}
-        onTabChange={(tab) => setUrlState({ view: tab === 'sources' ? 'sources' : 'method' }, { replace: true })}
-        onClose={closeView}
-      />
-      <FindingsModal
-        open={findingsOpen}
-        countries={countries}
-        meta={meta}
-        selectedId={urlState.countryId}
-        onSelect={selectCountry}
-        onClose={closeView}
-      />
-      <SimulatorModal
-        key={urlState.countryId ?? 'none'}
-        open={simulatorOpen}
-        countries={countries}
-        defaultTargetId={urlState.countryId}
-        onOpenReport={() => openView('report')}
-        onClose={closeView}
-      />
-      <InvestmentReport
-        open={reportOpen}
-        countries={countries}
-        selectedId={urlState.countryId}
-        generatedAt={generatedAt}
-        meta={meta}
-        onClose={closeView}
-      />
-      <CompareModal
-        open={compareOpen}
-        countries={compareCountries}
-        allCountries={countries}
-        generatedAt={generatedAt}
-        onRemove={removeCompare}
-        onClose={closeView}
-      />
+      {(methodologyOpen || sourcesOpen) && (
+        <Suspense fallback={<ModalLoading />}>
+          <MethodologyModal
+            open
+            tab={sourcesOpen ? 'sources' : 'method'}
+            meta={meta}
+            generatedAt={generatedAt}
+            thresholds={thresholds}
+            onTabChange={(tab) => setUrlState({ view: tab === 'sources' ? 'sources' : 'method' }, { replace: true })}
+            onClose={closeView}
+          />
+        </Suspense>
+      )}
+      {findingsOpen && (
+        <Suspense fallback={<ModalLoading />}>
+          <FindingsModal
+            open
+            countries={countries}
+            meta={meta}
+            selectedId={urlState.countryId}
+            onSelect={selectCountry}
+            onClose={closeView}
+          />
+        </Suspense>
+      )}
+      {simulatorOpen && (
+        <Suspense fallback={<ModalLoading />}>
+          <SimulatorModal
+            key={urlState.countryId ?? 'none'}
+            open
+            countries={countries}
+            defaultTargetId={urlState.countryId}
+            onOpenReport={() => openView('report')}
+            onClose={closeView}
+          />
+        </Suspense>
+      )}
+      {reportOpen && (
+        <Suspense fallback={<ModalLoading />}>
+          <InvestmentReport
+            open
+            countries={countries}
+            selectedId={urlState.countryId}
+            generatedAt={generatedAt}
+            meta={meta}
+            onClose={closeView}
+          />
+        </Suspense>
+      )}
+      {compareOpen && (
+        <Suspense fallback={<ModalLoading />}>
+          <CompareModal
+            open
+            countries={compareCountries}
+            allCountries={countries}
+            generatedAt={generatedAt}
+            onRemove={removeCompare}
+            onClose={closeView}
+          />
+        </Suspense>
+      )}
 
       <p className="sr-only" aria-live="polite">
         {selected && selected.score !== null
