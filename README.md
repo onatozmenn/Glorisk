@@ -118,7 +118,10 @@ the same visible strip, so nothing is rendered behind the sheet and hidden
 boxes never consume collision slots. With `prefers-reduced-motion: reduce`,
 focus and reset jump immediately using Leaflet's `animate: false` (a duration
 of 0 would fall back to the default animation;
-`src/lib/mapMotion.test.js` covers the motion options). Country polygons are
+`src/lib/mapMotion.test.js` covers the motion options). Rotation between
+portrait and landscape, mobile sheet close/reopen and dynamic container
+resizes re-sync the viewport/inset tab order; those transitions are covered by
+unit tests in `src/lib/mapTransitions.test.js`. Country polygons are
 rendered as SVG paths in a dedicated renderer so scored countries are
 keyboard-focusable buttons with localized ARIA labels, the same focus ring and
 focus-open tooltip, and Enter/Space selection; only polygons intersecting the
