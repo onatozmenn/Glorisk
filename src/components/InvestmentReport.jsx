@@ -11,6 +11,7 @@ import {
 import { ECONOMIC_INDICATORS, GOVERNANCE_INDICATORS } from '../lib/riskModel.js';
 import { formatDate, formatValue } from '../lib/format.js';
 import { useI18n } from '../i18n.jsx';
+import HsCodePicker from './HsCodePicker.jsx';
 import { Button } from './ui/button.jsx';
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from './ui/dialog.jsx';
 import { Input } from './ui/input.jsx';
@@ -123,6 +124,7 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
   const [origin, setOrigin] = useState(countries.some((country) => country.id === 'TUR') ? 'TUR' : firstId);
   const [sector, setSector] = useState('');
   const [entryMode, setEntryMode] = useState(ENTRY_MODES[0].id);
+  const [hsLine, setHsLine] = useState(null);
   const [form, setForm] = useState({ ...DEFAULT_INPUTS });
 
   const target = useMemo(
@@ -149,6 +151,12 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
   const countryItems = countries.map((country) => ({ value: country.id, label: countryName(country) }));
   const dutyPercent = Math.round(Number(form.tariff || 0) * 100);
   const targetName = countryName(target);
+  const onHsChange = (line) => {
+    setHsLine(line);
+    const rate = line?.parsed?.adValorem;
+    if (rate !== null && rate !== undefined) setForm((previous) => ({ ...previous, tariff: rate }));
+  };
+  const hsApplied = Boolean(hsLine) && Math.abs(Number(form.tariff) - (hsLine.parsed.adValorem ?? -1)) < 1e-9;
   const originName = originCountry ? countryName(originCountry) : '';
   const sectorName = sector.trim() || copy.report.noSector;
   const confidence = confidenceText(target.confidence);
@@ -269,8 +277,10 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
                 />
               </div>
               <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
-                {copy.report.dataGap('USITC HTS · Access2Markets · WTO')}
+                {copy.report.dataGap('Access2Markets · Section 301 (chapter 99) · rules of origin')}
               </p>
+              <HsCodePicker id="report-hs" value={hsLine} onChange={onHsChange} applied={hsApplied} />
+              <p className="text-[11px] text-neutral-500">{copy.report.htsNote}</p>
             </Section>
 
             {/* 04 Sector-specific risk */}

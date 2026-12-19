@@ -104,6 +104,28 @@ check(
   `governance pillar only correlates with V-Dem at ${governanceCheck?.rho}`,
 );
 
+// --- US tariff lines (USITC HTS) ------------------------------------------
+// A rate line without a code, a description or a rate is worse than no line:
+// the simulator would quote a duty nobody can trace back.
+
+const MIN_HTS_LINES = 5000;
+const hts = await readJson('hts.json');
+const htsEntries = hts.entries ?? [];
+check(htsEntries.length >= MIN_HTS_LINES, `hts.json: only ${htsEntries.length} tariff lines, expected at least ${MIN_HTS_LINES}`);
+check(Boolean(hts.generatedAt), 'hts.json is missing generatedAt');
+check(/^https?:\/\//.test(hts.source?.url ?? ''), 'hts.json is missing the source url');
+
+const htsCodes = new Set();
+for (const [code, description, general, units] of htsEntries) {
+  check(/^\d{4}(\.\d{2}){2,3}$/.test(code ?? ''), `hts.json: malformed code "${code}"`);
+  check(Boolean(description), `hts.json: ${code} has no description`);
+  check(Boolean(general), `hts.json: ${code} has no general rate`);
+  check(units === undefined || typeof units === 'string', `hts.json: ${code} has malformed units`);
+  htsCodes.add(code);
+}
+check(htsCodes.size === htsEntries.length, `hts.json: ${htsEntries.length - htsCodes.size} duplicate codes`);
+check([...htsCodes].some((code) => code.startsWith('61')), 'hts.json: no textile chapter 61 lines');
+
 if (failures.length > 0) {
   console.error(`[verify] ${failures.length} problem(s) found:`);
   for (const failure of failures) console.error(`  - ${failure}`);

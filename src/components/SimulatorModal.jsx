@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 
 import { DEFAULT_INPUTS, ENTRY_MODES, computeProfit, tariffSensitivity, validateInputs } from '../lib/profitModel.js';
 import { useI18n } from '../i18n.jsx';
+import HsCodePicker from './HsCodePicker.jsx';
 import { Button } from './ui/button.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog.jsx';
 import { Input } from './ui/input.jsx';
@@ -78,6 +79,7 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
   const [target, setTarget] = useState(defaultTargetId ?? (countries.some((country) => country.id === 'USA') ? 'USA' : firstId));
   const [sector, setSector] = useState('');
   const [entryMode, setEntryMode] = useState(ENTRY_MODES[0].id);
+  const [hsLine, setHsLine] = useState(null);
   const [form, setForm] = useState({ ...DEFAULT_INPUTS });
 
   const result = useMemo(() => computeProfit(form), [form]);
@@ -94,6 +96,13 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
 
   const setField = (key) => (event) => setForm((previous) => ({ ...previous, [key]: event.target.value }));
   const duty = Math.round(Number(form.tariff || 0) * 100);
+
+  const onHsChange = (line) => {
+    setHsLine(line);
+    const rate = line?.parsed?.adValorem;
+    if (rate !== null && rate !== undefined) setForm((previous) => ({ ...previous, tariff: rate }));
+  };
+  const hsApplied = Boolean(hsLine) && Math.abs(Number(form.tariff) - (hsLine.parsed.adValorem ?? -1)) < 1e-9;
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
@@ -144,6 +153,7 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
                 <Field id="sector" label={copy.simulator.sector}>
                   <Input id="sector" type="text" value={sector} onChange={(event) => setSector(event.target.value)} placeholder={copy.simulator.sectorPlaceholder} />
                 </Field>
+                <HsCodePicker value={hsLine} onChange={onHsChange} applied={hsApplied} />
                 <fieldset>
                   <legend className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">{copy.simulator.entryModel}</legend>
                   <RadioGroup value={entryMode} onValueChange={setEntryMode} className="grid grid-cols-2 gap-1.5">

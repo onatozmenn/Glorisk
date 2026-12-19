@@ -28,3 +28,5 @@ export const loadCountries = () => loadJson('countries.json');
 export const loadGeometry = () => loadJson('world.geo.json');
 export const loadMeta = () => loadJson('meta.json');
 export const loadHistory = (iso3) => loadJson(`history/${iso3}.json`);
+/** US tariff lines; ~2 MB, so fetched only when the HS picker is opened. */
+export const loadHts = () => loadJson('hts.json');
