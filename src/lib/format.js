@@ -6,6 +6,17 @@ export function formatValue(value, unit, locale = 'en-US') {
   return unit === '%' ? `${rounded}%` : `${rounded} ${unit}`;
 }
 
+/**
+ * Formats a percentage value already expressed in points ("11.5" -> "11.5" in
+ * en-US, "11,5" in tr-TR) without the % sign, so a quoted duty and the tariff
+ * fed to the arithmetic can never disagree through rounding.
+ */
+export function formatPercentPoints(value, locale = 'en-US', maximumFractionDigits = 2) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '0';
+  return new Intl.NumberFormat(locale, { maximumFractionDigits }).format(number);
+}
+
 export function formatDate(iso, locale) {
   if (!iso) return '—';
   const date = new Date(iso);

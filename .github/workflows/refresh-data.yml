@@ -31,6 +31,9 @@ jobs:
       - name: Rebuild the US tariff dataset
         run: npm run etl:hts
 
+      - name: Rebuild the EU tariff dataset
+        run: npm run etl:eu
+
       - name: Sanity check the output
         run: node scripts/etl/verify.mjs
 
