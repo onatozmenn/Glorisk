@@ -10,7 +10,7 @@ import {
   tariffSensitivity,
 } from '../lib/profitModel.js';
 import { ECONOMIC_INDICATORS, GOVERNANCE_INDICATORS } from '../lib/riskModel.js';
-import { formatDate, formatPercentPoints, formatValue } from '../lib/format.js';
+import { formatDate, formatDecimal, formatPercentPoints, formatValue } from '../lib/format.js';
 import { isEuMemberId } from '../lib/tariffRegimes.js';
 import { useI18n } from '../i18n.jsx';
 import HsCodePicker from './HsCodePicker.jsx';
@@ -25,56 +25,38 @@ const PAPER = 'mx-auto w-full max-w-3xl bg-white text-neutral-900 print:max-w-no
 
 function Section({ number, title, children }) {
   return (
-    <section className="border-t border-neutral-200 px-8 py-5 print:break-inside-avoid">
-      <h2 className="flex items-baseline gap-2 text-[13px] font-semibold uppercase tracking-wider text-neutral-900">
-        <span className="font-mono text-neutral-400">{number}</span>
+    <section className="border-t border-neutral-200 px-6 py-5 sm:px-8 sm:py-6 print:break-inside-avoid">
+      <h2 className="flex items-baseline gap-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-neutral-900">
+        <span className="font-mono tracking-normal text-neutral-400">{number}</span>
         {title}
       </h2>
-      <div className="mt-3 space-y-3 text-[13px] leading-relaxed text-neutral-700">{children}</div>
+      <div className="mt-4 space-y-3 text-[13px] leading-relaxed text-neutral-700">{children}</div>
     </section>
   );
 }
 
 function Figure({ label, value, sub, tone = 'text-neutral-900' }) {
   return (
-    <div className="rounded-md border border-neutral-200 px-3 py-2">
-      <span className="block text-[10px] uppercase tracking-wider text-neutral-500">{label}</span>
-      <span className={`mt-0.5 block font-mono text-lg ${tone}`}>{value}</span>
-      {sub && <span className="block text-[10px] text-neutral-500">{sub}</span>}
+    <div className="border-t border-neutral-200 pt-2">
+      <span className="block text-[10px] font-medium uppercase tracking-wider text-neutral-500">{label}</span>
+      <span className={`mt-1 block font-mono text-xl leading-tight tracking-tight ${tone}`}>{value}</span>
+      {sub && <span className="mt-0.5 block text-[10px] text-neutral-500">{sub}</span>}
     </div>
-  );
-}
-
-/** The cover line chart: real sensitivity output, not decoration. */
-function CoverChart({ bars }) {
-  const profits = bars.map((bar) => bar.pretaxProfit);
-  const max = Math.max(...profits, 1);
-  const min = Math.min(...profits, 0);
-  const span = Math.max(max - min, 1);
-  const path = profits
-    .map((profit, index) => `${index === 0 ? 'M' : 'L'} ${(index / (profits.length - 1)) * 276 + 2} ${38 - ((profit - min) / span) * 34}`)
-    .join(' ');
-  return (
-    <svg viewBox="0 0 280 40" aria-hidden="true" className="h-12 w-full text-sky-300">
-      {[8, 21, 34].map((y) => (
-        <line key={y} x1="0" x2="280" y1={y} y2={y} stroke="currentColor" strokeOpacity="0.15" />
-      ))}
-      <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
   );
 }
 
 function IndicatorTable({ title, definitions, pillar }) {
   const { indicator, copy, locale } = useI18n();
+  const maxAbs = 100;
   return (
     <div>
-      <h4 className="mb-1 text-xs font-semibold text-neutral-800">{title}</h4>
+      <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-700">{title}</h4>
       <table className="w-full text-left text-[12px]">
         <thead>
           <tr className="border-b border-neutral-200 text-[10px] uppercase tracking-wider text-neutral-500">
-            <th className="py-1 font-normal">{copy.report.indicatorColumn}</th>
-            <th className="py-1 text-right font-normal">{copy.report.valueColumn}</th>
-            <th className="py-1 text-right font-normal">{copy.report.scoreColumn}</th>
+            <th className="py-1 font-medium">{copy.report.indicatorColumn}</th>
+            <th className="py-1 text-right font-medium">{copy.report.valueColumn}</th>
+            <th className="py-1 text-right font-medium">{copy.report.scoreColumn}</th>
           </tr>
         </thead>
         <tbody>
@@ -92,10 +74,10 @@ function IndicatorTable({ title, definitions, pillar }) {
                 </td>
                 <td className="py-1.5 text-right">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-1.5 w-16 overflow-hidden rounded-full bg-neutral-200">
+                    <span className="h-1 w-14 overflow-hidden rounded-full bg-neutral-200">
                       <span
-                        className="block h-full rounded-full bg-gradient-to-r from-sky-500 to-rose-500"
-                        style={{ width: `${score ?? 0}%` }}
+                        className="block h-full rounded-full bg-neutral-700"
+                        style={{ width: `${score === null ? 0 : (score / maxAbs) * 100}%` }}
                       />
                     </span>
                     <span className="w-6 font-mono text-neutral-700">{score === null ? '—' : Math.round(score)}</span>
@@ -116,8 +98,7 @@ function IndicatorTable({ title, definitions, pillar }) {
  *
  * The rule carried over from the rest of the project: every line is either
  * computed from data the project actually has, or an explicit, attributed gap
- * - never a plausible-looking placeholder. Trade volumes, tariff lines and
- * tax rules are gaps until their sources are wired into the pipeline.
+ * - never a plausible-looking placeholder.
  */
 export default function InvestmentReport({ open, countries = [], selectedId = null, generatedAt, onClose }) {
   const { copy, countryName, bandLabel, confidence: confidenceText, regionLabel, incomeLabel, indicator, locale } = useI18n();
@@ -193,72 +174,93 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) closeReport(); }}>
-      <DialogContent showCloseButton={false} className="flex max-h-[92vh] w-full max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
-        <DialogHeader className="flex flex-row flex-wrap items-center gap-2 border-b border-border px-5 py-3">
-          <DialogTitle className="mr-auto text-lg font-semibold">{copy.report.title}</DialogTitle>
-          <Select value={origin} onValueChange={setOrigin} items={countryItems}>
-            <SelectTrigger className="w-44" aria-label={copy.report.origin}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {countryItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Input
-            type="text"
-            value={sector}
-            onChange={(event) => setSector(event.target.value)}
-            placeholder={copy.simulator.sectorPlaceholder}
-            aria-label={copy.report.sectorLabel}
-            className="w-40"
-          />
-          <div className="flex items-center gap-2">
-            <Label htmlFor="report-duty" className="text-[10px] uppercase tracking-wider text-muted-foreground">{copy.report.duty}</Label>
-            <Slider
-              id="report-duty"
-              value={[duty]}
-              onValueChange={(next) => setForm((previous) => ({ ...previous, tariff: (Array.isArray(next) ? next[0] : next) / 100 }))}
-              min={0}
-              max={100}
-              step={0.1}
-              aria-label={copy.report.duty}
-              className="w-24 [&_[data-slot=slider-range]]:bg-gradient-to-r [&_[data-slot=slider-range]]:from-emerald-500 [&_[data-slot=slider-range]]:via-amber-500 [&_[data-slot=slider-range]]:to-rose-500"
-            />
-            <span className="w-10 text-right font-mono text-xs text-foreground/80">{dutyText}%</span>
+      <DialogContent
+        showCloseButton={false}
+        className="flex max-h-[92vh] w-full max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl print:static print:block print:h-auto print:max-h-none print:w-auto print:max-w-none print:translate-x-0 print:translate-y-0 print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none"
+      >
+        <DialogHeader className="flex flex-col gap-3 border-b border-border px-5 py-3 print:hidden">
+          <div className="flex items-center justify-between gap-2">
+            <DialogTitle className="text-base font-semibold">{copy.report.title}</DialogTitle>
+            <DialogClose
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={copy.report.close}
+                  className="-mr-1 text-muted-foreground hover:text-foreground"
+                />
+              }
+            >
+              <X />
+            </DialogClose>
           </div>
-          <Button variant="secondary" size="sm" onClick={() => window.print()} title={copy.report.printHint}>
-            <Printer /> {copy.report.print}
-          </Button>
-          <DialogClose render={<Button variant="ghost" size="icon-sm" aria-label={copy.report.close} />}>
-            <X />
-          </DialogClose>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <Select value={origin} onValueChange={setOrigin} items={countryItems}>
+              <SelectTrigger className="w-full sm:w-40" aria-label={copy.report.origin}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {countryItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Input
+              type="text"
+              value={sector}
+              onChange={(event) => setSector(event.target.value)}
+              placeholder={copy.report.sectorLabel}
+              aria-label={copy.report.sectorLabel}
+              className="w-full sm:w-40"
+            />
+            <div className="flex items-center gap-2">
+              <Label htmlFor="report-duty" className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.report.duty}</Label>
+              <Slider
+                id="report-duty"
+                value={[duty]}
+                onValueChange={(next) => setForm((previous) => ({ ...previous, tariff: (Array.isArray(next) ? next[0] : next) / 100 }))}
+                min={0}
+                max={100}
+                step={0.1}
+                aria-label={copy.report.duty}
+                aria-valuetext={`${dutyText}%`}
+                className="w-20"
+              />
+              <span className="w-9 text-right font-mono text-xs text-foreground/80">{dutyText}%</span>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.print()}
+              title={copy.report.printHint}
+              className="w-full border-border bg-transparent hover:bg-muted/40 dark:bg-transparent dark:hover:bg-muted/40 sm:ml-auto sm:w-auto"
+            >
+              <Printer className="size-3.5" /> {copy.report.print}
+            </Button>
+          </div>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto bg-neutral-900 p-4 print:overflow-visible print:bg-white print:p-0">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-neutral-950/60 p-4 print:block print:overflow-visible print:bg-white print:p-0 sm:p-6">
           <article id="report-paper" className={PAPER}>
             {/* Cover */}
-            <div className="bg-[#0c1a2e] px-8 py-7 text-white">
-              <div className="flex items-center justify-between text-[11px] tracking-[0.2em]">
-                <span className="font-bold">GLORISK</span>
-                <span className="text-sky-200/70">INTELLIGENCE</span>
+            <header className="border-b border-neutral-900 px-6 pb-5 pt-6 sm:px-8 sm:pb-6 sm:pt-7">
+              <div className="flex items-center justify-between gap-4 text-[10px] font-medium uppercase tracking-[0.15em] text-neutral-500">
+                <span lang="en" className="font-semibold tracking-[0.18em] text-neutral-900">Glorisk</span>
+                <span className="hidden sm:block">{copy.report.subtitle}</span>
               </div>
-              <div className="my-4 border-t border-white/20" />
-              <p className="text-[10px] uppercase tracking-[0.2em] text-sky-300">{copy.report.subtitle}</p>
-              <h1 className="mt-2 max-w-md text-2xl font-bold leading-tight">{copy.report.assessment(targetName)}</h1>
-              <p className="mt-2 text-sm text-sky-100">{copy.report.prepared(originName, sectorName)}</p>
-              <div className="mt-5">
-                <CoverChart bars={bars} />
+              <h1 className="mt-6 max-w-xl text-3xl font-semibold leading-tight tracking-tight text-neutral-900">
+                {copy.report.assessment(targetName)}
+              </h1>
+              <p className="mt-2 text-sm text-neutral-600">{copy.report.prepared(originName, sectorName)}</p>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 pt-3 text-[10px] uppercase tracking-[0.14em] text-neutral-500">
+                <span>{copy.report.confidential}</span>
+                <span>{formatDate(generatedAt ?? new Date().toISOString(), locale)}</span>
               </div>
-              <p className="mt-3 text-[9px] uppercase tracking-[0.2em] text-sky-200/60">
-                {copy.report.confidential} · {formatDate(generatedAt ?? new Date().toISOString(), locale)}
-              </p>
-            </div>
+            </header>
 
             {/* 01 Executive summary */}
             <Section number="01" title={copy.report.sections.summary}>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
                 <Figure label={copy.report.compositeRisk} value={target.score === null ? '—' : `${Math.round(target.score)}/100`} sub={target.band ? bandLabel(target.band) : undefined} />
                 <Figure label={copy.report.rankLabel} value={target.rank ? copy.report.rankValue(target.rank, countries.filter((country) => country.score !== null).length) : '—'} />
                 <Figure
@@ -276,7 +278,7 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
             {/* 02 Trade & diplomacy */}
             <Section number="02" title={copy.report.sections.trade}>
               <p>{copy.report.regionLine(regionLabel(target.region), target.incomeLevel ? incomeLabel(target.incomeLevel) : '—')}</p>
-              <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+              <p className="border-l-2 border-amber-500 pl-3 text-[12px] text-neutral-700">
                 {copy.report.dataGap('UN Comtrade · WTO')}
               </p>
             </Section>
@@ -284,9 +286,9 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
             {/* 03 Tariffs, tax, regulation */}
             <Section number="03" title={copy.report.sections.tariffs}>
               <p>
-                {copy.report.dutyUsed}: <strong className="font-mono">{dutyText}%</strong>. {copy.report.dutyUsedNote}
+                {copy.report.dutyUsed}: <strong className="font-mono font-medium">{dutyText}%</strong>. {copy.report.dutyUsedNote}
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-4">
                 <Figure
                   label={copy.report.regulatoryQuality}
                   value={governanceComponent('regulation')?.score === undefined || governanceComponent('regulation')?.score === null ? '—' : `${Math.round(governanceComponent('regulation').score)}/100`}
@@ -298,7 +300,7 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
                   sub={copy.report.riskScaleNote}
                 />
               </div>
-              <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+              <p className="border-l-2 border-amber-500 pl-3 text-[12px] text-neutral-700">
                 {copy.report.tariffGap}
               </p>
               <HsCodePicker
@@ -312,7 +314,7 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
                 destinationIso2={targetIsEu ? target.iso2 ?? '' : ''}
                 variant="light"
               />
-              <p className="text-[11px] text-neutral-500">{regime === 'eu' ? copy.report.euRateNote : copy.report.htsNote}</p>
+              <p className="text-[11px] leading-relaxed text-neutral-500">{regime === 'eu' ? copy.report.euRateNote : copy.report.htsNote}</p>
             </Section>
 
             {/* 04 Sector-specific risk */}
@@ -339,32 +341,32 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
                     ['margin', result.margin === null ? '—' : percent.format(result.margin)],
                     ['investment', money.format(result.inputs.investment)],
                     ['roi', result.roi === null ? '—' : percent.format(result.roi)],
-                    ['payback', result.paybackYears === null ? '—' : copy.report.years(result.paybackYears.toFixed(1))],
+                    ['payback', result.paybackYears === null ? '—' : copy.report.years(formatDecimal(result.paybackYears, locale, 1))],
                     ['breakEven', result.breakEvenUnits === null ? copy.report.notAvailable : copy.report.units(result.breakEvenUnits)],
                   ].map(([key, value]) => (
                     <tr key={key} className="border-b border-neutral-100">
-                      <th className="py-1 pr-2 text-left font-normal text-neutral-600">{copy.report.financialRows[key]}</th>
-                      <td className="py-1 text-right font-mono text-neutral-800">{value}</td>
+                      <th className="py-1.5 pr-2 text-left font-normal text-neutral-600">{copy.report.financialRows[key]}</th>
+                      <td className="py-1.5 text-right font-mono text-neutral-800">{value}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               <div>
-                <h4 className="mb-1 text-xs font-semibold text-neutral-800">{copy.report.sensitivityTable}</h4>
+                <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-700">{copy.report.sensitivityTable}</h4>
                 <table className="w-full text-[12px]">
                   <tbody>
                     {bars.map((bar) => (
                       <tr key={bar.tariff} className="border-b border-neutral-100">
-                        <td className="w-14 py-1 font-mono text-neutral-600">{formatPercentPoints(bar.tariff * 100, locale)}%</td>
-                        <td className="py-1">
-                          <span className="block h-1.5 rounded-full bg-neutral-200">
+                        <td className="w-14 py-1.5 font-mono text-neutral-600">{formatPercentPoints(bar.tariff * 100, locale)}%</td>
+                        <td className="py-1.5">
+                          <span className="block h-1 rounded-full bg-neutral-200">
                             <span
-                              className={`block h-full rounded-full ${bar.pretaxProfit >= 0 ? 'bg-emerald-500' : 'bg-rose-500'}`}
+                              className={`block h-full rounded-full ${bar.pretaxProfit >= 0 ? 'bg-emerald-600' : 'bg-rose-600'}`}
                               style={{ width: `${Math.max(2, (Math.abs(bar.pretaxProfit) / Math.max(...bars.map((item) => Math.abs(item.pretaxProfit)), 1)) * 100)}%` }}
                             />
                           </span>
                         </td>
-                        <td className="w-24 py-1 text-right font-mono text-neutral-800">{money.format(bar.pretaxProfit)}</td>
+                        <td className="w-24 py-1.5 text-right font-mono text-neutral-800">{money.format(bar.pretaxProfit)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -374,12 +376,12 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
 
             {/* 06 Scenarios */}
             <Section number="06" title={copy.report.sections.scenarios}>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-4">
                 {['best', 'base', 'worst'].map((name) => (
-                  <div key={name} className="rounded-md border border-neutral-200 p-2">
-                    <span className="block text-[10px] uppercase tracking-wider text-neutral-500">{copy.report[name]}</span>
+                  <div key={name} className="border-t border-neutral-200 pt-2">
+                    <span className="block text-[10px] font-medium uppercase tracking-wider text-neutral-500">{copy.report[name]}</span>
                     <span className="block text-[11px] text-neutral-500">{copy.report.dutyScenario(formatPercentPoints(scenario[name].inputs.tariff * 100, locale))}</span>
-                    <span className={`mt-1 block font-mono text-sm ${scenario[name].pretaxProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                    <span className={`mt-1.5 block font-mono text-sm ${scenario[name].pretaxProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                       {money.format(scenario[name].pretaxProfit)}
                     </span>
                     <span className="block text-[10px] text-neutral-500">
@@ -393,13 +395,13 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
 
             {/* 07 Entry strategy */}
             <Section number="07" title={copy.report.sections.strategy}>
-              <p>{copy.report.entryModel}: <strong>{copy.simulator.entryModes[entryMode]}</strong></p>
+              <p>{copy.report.entryModel}: <strong className="font-medium text-neutral-900">{copy.simulator.entryModes[entryMode]}</strong></p>
               <fieldset className="flex flex-wrap gap-1.5 print:hidden">
                 {ENTRY_MODES.map((mode) => (
                   <label
                     key={mode.id}
-                    className={`cursor-pointer rounded-md border px-2 py-1 text-[11px] ${
-                      entryMode === mode.id ? 'border-sky-600 bg-sky-50 text-sky-900' : 'border-neutral-200 text-neutral-600'
+                    className={`cursor-pointer rounded-md border px-2 py-1 text-[11px] transition ${
+                      entryMode === mode.id ? 'border-neutral-900 text-neutral-900' : 'border-neutral-200 text-neutral-500 hover:text-neutral-700'
                     }`}
                   >
                     <input
@@ -408,14 +410,14 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
                       value={mode.id}
                       checked={entryMode === mode.id}
                       onChange={() => setEntryMode(mode.id)}
-                      className="mr-1 accent-sky-600"
+                      className="mr-1 accent-neutral-900"
                     />
                     {copy.simulator.entryModes[mode.id]}
                   </label>
                 ))}
               </fieldset>
               <div>
-                <h4 className="mb-1 text-xs font-semibold text-neutral-800">{copy.report.checklist}</h4>
+                <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-neutral-700">{copy.report.checklist}</h4>
                 <ul className="list-disc space-y-0.5 pl-5 text-[12px]">
                   {copy.report.checklistItems.map((item) => (
                     <li key={item}>{item}</li>
@@ -433,7 +435,7 @@ export default function InvestmentReport({ open, countries = [], selectedId = nu
                 <li>{copy.report.sourcesValidation}</li>
               </ul>
               <p className="text-[11px] text-neutral-500">{copy.report.generated(formatDate(generatedAt ?? new Date().toISOString(), locale))}</p>
-              <p className="rounded-md border border-neutral-300 bg-neutral-100 px-3 py-2 text-[11px] text-neutral-600">{copy.report.disclaimer}</p>
+              <p className="border-t border-neutral-200 pt-3 text-[11px] leading-relaxed text-neutral-500">{copy.report.disclaimer}</p>
             </Section>
           </article>
         </div>

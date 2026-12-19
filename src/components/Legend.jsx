@@ -1,10 +1,10 @@
 import { RISK_BANDS } from '../lib/riskModel.js';
 import { useI18n } from '../i18n.jsx';
-import { Button } from './ui/button.jsx';
 
 /**
- * Map legend that doubles as the band filter. Selecting a band dims every
- * country outside it instead of hiding the geometry, so the world stays legible.
+ * Map legend that doubles as the band filter: one row, band colours only on
+ * the marks, no additional chrome. Selecting a band dims every country outside
+ * it instead of hiding the geometry, so the world stays legible.
  */
 export default function Legend({ activeBand, thresholds, onSelect, scoredCount, totalCount }) {
   const { copy, bandLabel } = useI18n();
@@ -15,14 +15,12 @@ export default function Legend({ activeBand, thresholds, onSelect, scoredCount, 
   };
 
   return (
-    <div className="pointer-events-auto rounded-lg border border-border bg-background/80 p-2 shadow-2xl backdrop-blur-md sm:rounded-xl sm:p-3">
-      <div className="mb-1 flex items-baseline justify-between gap-2 sm:mb-2 sm:gap-4">
-        <span className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-[11px]">{copy.legend.score}</span>
-        <span className="text-[9px] text-muted-foreground sm:text-[11px]">
-          {copy.legend.scored(scoredCount, totalCount)}
-        </span>
+    <div className="pointer-events-auto w-[264px] max-w-[calc(100vw-5rem)] rounded-lg border border-border bg-background/90 p-2 backdrop-blur-md sm:w-[360px] sm:max-w-none sm:p-2.5">
+      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+        <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.legend.score}</span>
+        <span className="font-mono text-[10px] text-muted-foreground">{copy.legend.scored(scoredCount, totalCount)}</span>
       </div>
-      <div className="flex gap-0.5 sm:gap-1" role="group" aria-label={copy.legend.filter}>
+      <div className="grid grid-cols-5 gap-0.5" role="group" aria-label={copy.legend.filter}>
         {RISK_BANDS.map((band, index) => {
           const isActive = activeBand === band.id;
           return (
@@ -32,23 +30,28 @@ export default function Legend({ activeBand, thresholds, onSelect, scoredCount, 
               onClick={() => onSelect(isActive ? 'all' : band.id)}
               aria-pressed={isActive}
               title={copy.legend.title(bandLabel(band), rangeFor(index))}
-              className={`group flex min-h-9 w-11 flex-col justify-center gap-0.5 rounded-md px-0.5 py-0.5 text-left transition sm:min-h-0 sm:w-14 sm:gap-1 sm:rounded-lg sm:px-1 sm:py-1 ${
-                isActive ? 'bg-muted ring-1 ring-ring/40' : 'hover:bg-muted/60'
+              className={`flex min-w-0 flex-col gap-1 rounded-md px-0.5 pb-1 pt-0.5 text-left transition sm:px-1 ${
+                isActive ? 'bg-muted' : 'hover:bg-muted/50'
               }`}
             >
-              <span className="block h-1 w-full rounded-full sm:h-1.5" style={{ backgroundColor: band.color }} />
-              <span className="text-[8px] leading-none text-muted-foreground group-hover:text-foreground sm:hidden">{copy.legend.shortBands[band.id]}</span>
-              <span className="hidden text-[10px] leading-tight text-muted-foreground group-hover:text-foreground sm:block">{bandLabel(band)}</span>
-              <span className="font-mono text-[8px] leading-none text-muted-foreground/70 sm:text-[10px] sm:leading-normal">{rangeFor(index)}</span>
+              <span className="block h-1 w-full rounded-full" style={{ backgroundColor: band.color }} />
+              <span className={`truncate text-[10px] leading-none ${isActive ? 'text-foreground' : 'text-muted-foreground'}`}>
+                <span className="sm:hidden">{copy.legend.shortBands[band.id]}</span>
+                <span className="hidden sm:inline">{bandLabel(band)}</span>
+              </span>
+              <span className="font-mono text-[9px] leading-none text-muted-foreground/80">{rangeFor(index)}</span>
             </button>
           );
         })}
       </div>
-      <p className="mt-2 hidden text-[10px] text-muted-foreground/70 sm:block">{copy.legend.note}</p>
       {activeBand !== 'all' && (
-        <Button variant="link" size="xs" onClick={() => onSelect('all')} className="mt-1 h-auto px-0 text-[9px] sm:text-[11px]">
+        <button
+          type="button"
+          onClick={() => onSelect('all')}
+          className="mt-1.5 text-[10px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
+        >
           {copy.legend.clear}
-        </Button>
+        </button>
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 
 import { DEFAULT_INPUTS, ENTRY_MODES, MAX_TARIFF, computeProfit, tariffSensitivity, validateInputs } from '../lib/profitModel.js';
-import { formatPercentPoints } from '../lib/format.js';
+import { formatDecimal, formatPercentPoints } from '../lib/format.js';
 import { isEuMemberId } from '../lib/tariffRegimes.js';
 import { useI18n } from '../i18n.jsx';
 import HsCodePicker from './HsCodePicker.jsx';
@@ -15,8 +15,8 @@ import { Slider } from './ui/slider.jsx';
 
 function Field({ id, label, children }) {
   return (
-    <div className="space-y-1">
-      <Label htmlFor={id} className="text-[11px] uppercase tracking-wider text-muted-foreground">
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
         {label}
       </Label>
       {children}
@@ -27,10 +27,10 @@ function Field({ id, label, children }) {
 function Stat({ label, value, sub, tone = 'default' }) {
   const toneClass = { default: 'text-foreground', positive: 'text-emerald-400', negative: 'text-rose-400' }[tone];
   return (
-    <div className="rounded-lg border border-border bg-card p-3">
-      <span className="block text-[11px] text-muted-foreground">{label}</span>
-      <span className={`mt-0.5 block font-mono text-lg ${toneClass}`}>{value}</span>
-      {sub && <span className="mt-0.5 block text-[11px] text-muted-foreground">{sub}</span>}
+    <div className="border-t border-border pt-2.5">
+      <span className="block text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
+      <span className={`mt-1 block font-mono text-lg leading-tight ${toneClass}`}>{value}</span>
+      {sub && <span className="mt-0.5 block text-[10px] text-muted-foreground">{sub}</span>}
     </div>
   );
 }
@@ -49,17 +49,17 @@ function SensitivityBars({ inputs }) {
   );
 
   return (
-    <div className="space-y-1.5" role="img" aria-label={copy.simulator.sensitivity}>
+    <div className="space-y-2" role="img" aria-label={copy.simulator.sensitivity}>
       {bars.map((bar) => (
-        <div key={bar.tariff} className="grid grid-cols-[2.75rem_1fr_5.5rem] items-center gap-2">
-          <span className="font-mono text-[11px] text-muted-foreground">{formatPercentPoints(bar.tariff * 100, locale)}%</span>
-          <div className="h-2 rounded-full bg-muted">
+        <div key={bar.tariff} className="grid grid-cols-[2.5rem_1fr_5rem] items-center gap-2">
+          <span className="font-mono text-[10px] text-muted-foreground">{formatPercentPoints(bar.tariff * 100, locale)}%</span>
+          <div className="h-1 rounded-full bg-muted">
             <div
               className={`h-full rounded-full ${bar.pretaxProfit >= 0 ? 'bg-emerald-500' : 'bg-rose-500'}`}
               style={{ width: `${Math.max(2, (Math.abs(bar.pretaxProfit) / max) * 100)}%` }}
             />
           </div>
-          <span className="text-right font-mono text-[11px] text-foreground/80">{money.format(bar.pretaxProfit)}</span>
+          <span className="text-right font-mono text-[10px] text-foreground/80">{money.format(bar.pretaxProfit)}</span>
         </div>
       ))}
     </div>
@@ -137,20 +137,20 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent className="flex max-h-[88vh] w-full max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
-        <DialogHeader className="border-b border-border px-5 py-4">
+      <DialogContent closeLabel={copy.simulator.close} className="flex max-h-[88vh] w-full max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+        <DialogHeader className="border-b border-border px-5 py-4 pr-12">
           <DialogTitle className="text-lg font-semibold">{copy.simulator.title}</DialogTitle>
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid gap-8 md:grid-cols-2">
             {/* Left: what the move is */}
-            <div className="space-y-5">
+            <div className="space-y-6">
               <section className="space-y-3">
-                <h3 className="text-sm font-semibold text-foreground">{copy.simulator.setup}</h3>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">{copy.simulator.origin}</Label>
+                <h3 className="text-[13px] font-semibold text-foreground">{copy.simulator.setup}</h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.simulator.origin}</Label>
                     <Select value={origin} onValueChange={setOrigin} items={countryItems}>
                       <SelectTrigger className="w-full" aria-label={copy.simulator.origin}>
                         <SelectValue />
@@ -162,8 +162,8 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-1">
-                    <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">{copy.simulator.target}</Label>
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.simulator.target}</Label>
                     <Select value={target} onValueChange={onTargetChange} items={countryItems}>
                       <SelectTrigger className="w-full" aria-label={copy.simulator.target}>
                         <SelectValue />
@@ -194,16 +194,16 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
                   destinationIso2={targetIsEu ? targetCountry?.iso2 ?? '' : ''}
                 />
                 <fieldset>
-                  <legend className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">{copy.simulator.entryModel}</legend>
-                  <RadioGroup value={entryMode} onValueChange={setEntryMode} className="grid grid-cols-2 gap-1.5">
+                  <legend className="mb-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.simulator.entryModel}</legend>
+                  <RadioGroup value={entryMode} onValueChange={setEntryMode} className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                     {ENTRY_MODES.map((mode) => (
                       <Label
                         key={mode.id}
                         htmlFor={`entry-${mode.id}`}
                         className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-normal transition ${
                           entryMode === mode.id
-                            ? 'border-sky-400/50 bg-sky-400/10 text-foreground'
-                            : 'border-border text-muted-foreground hover:border-foreground/25'
+                            ? 'border-foreground/40 bg-muted/60 text-foreground'
+                            : 'border-border text-muted-foreground hover:border-foreground/20 hover:text-foreground'
                         }`}
                       >
                         <RadioGroupItem id={`entry-${mode.id}`} value={mode.id} />
@@ -215,11 +215,11 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
                 <Field id="investment" label={copy.simulator.budget}>
                   <Input id="investment" type="number" min="0" step="1000" value={form.investment} onChange={setField('investment')} />
                 </Field>
-                <p className="text-[11px] text-muted-foreground/70">{copy.simulator.setupNote}</p>
+                <p className="text-[11px] text-muted-foreground/80">{copy.simulator.setupNote}</p>
               </section>
 
-              <section className="space-y-3">
-                <h3 className="text-sm font-semibold text-foreground">{copy.simulator.calculator}</h3>
+              <section className="space-y-3 border-t border-border pt-5">
+                <h3 className="text-[13px] font-semibold text-foreground">{copy.simulator.calculator}</h3>
                 <div className="grid grid-cols-2 gap-3">
                   <Field id="product-cost" label={copy.simulator.productCost}>
                     <Input id="product-cost" type="number" min="0" step="0.5" value={form.productCost} onChange={setField('productCost')} />
@@ -239,7 +239,7 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
                 </Field>
                 <div>
                   <div className="mb-2 flex items-baseline justify-between">
-                    <Label htmlFor="tariff" className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                    <Label htmlFor="tariff" className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                       {copy.simulator.tariff}
                     </Label>
                     <span className="font-mono text-xs text-foreground/80">{dutyText}%</span>
@@ -252,11 +252,11 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
                     max={100}
                     step={0.1}
                     aria-label={copy.simulator.tariff}
-                    className="[&_[data-slot=slider-range]]:bg-gradient-to-r [&_[data-slot=slider-range]]:from-emerald-500 [&_[data-slot=slider-range]]:via-amber-500 [&_[data-slot=slider-range]]:to-rose-500"
+                    aria-valuetext={`${dutyText}%`}
                   />
                 </div>
                 {problems.length > 0 && (
-                  <p className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-200/90">
+                  <p className="border-l-2 border-amber-500/60 pl-3 text-[11px] leading-relaxed text-muted-foreground">
                     {copy.simulator.incomplete}
                   </p>
                 )}
@@ -264,10 +264,10 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
             </div>
 
             {/* Right: what it yields */}
-            <div className="space-y-5">
-              <section className="space-y-3">
-                <h3 className="text-sm font-semibold text-foreground">{copy.simulator.results}</h3>
-                <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-6">
+              <section className="space-y-4">
+                <h3 className="text-[13px] font-semibold text-foreground">{copy.simulator.results}</h3>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-4">
                   <Stat label={copy.simulator.entryUnitCost} value={money2.format(result.entryUnitCost)} />
                   <Stat label={copy.simulator.annualRevenue} value={money.format(result.annualRevenue)} />
                   <Stat
@@ -284,7 +284,7 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
                     <Stat label={copy.simulator.roi} value={percent.format(result.roi)} tone={result.roi >= 0 ? 'positive' : 'negative'} />
                   )}
                   {result.paybackYears !== null && (
-                    <Stat label={copy.simulator.payback} value={copy.simulator.paybackValue(result.paybackYears)} />
+                    <Stat label={copy.simulator.payback} value={copy.simulator.paybackValue(formatDecimal(result.paybackYears, locale, 1))} />
                   )}
                   <Stat
                     label={copy.simulator.breakEven}
@@ -293,18 +293,22 @@ export default function SimulatorModal({ open, countries = [], defaultTargetId =
                   />
                 </div>
                 {onOpenReport && (
-                  <Button variant="outline" onClick={onOpenReport} className="w-full border-sky-400/30 bg-sky-400/10 text-sky-300 hover:bg-sky-400/20">
+                  <Button
+                    variant="outline"
+                    onClick={onOpenReport}
+                    className="w-full border-border bg-transparent hover:bg-muted/40 dark:bg-transparent dark:hover:bg-muted/40"
+                  >
                     {copy.simulator.openReport}
                   </Button>
                 )}
               </section>
 
-              <section className="space-y-3">
-                <h3 className="text-sm font-semibold text-foreground">{copy.simulator.sensitivity}</h3>
+              <section className="space-y-3 border-t border-border pt-5">
+                <h3 className="text-[13px] font-semibold text-foreground">{copy.simulator.sensitivity}</h3>
                 <SensitivityBars inputs={form} />
               </section>
 
-              <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-[11px] leading-relaxed text-amber-200/90">
+              <p className="border-l-2 border-amber-500/60 pl-3 text-[11px] leading-relaxed text-muted-foreground">
                 {copy.simulator.disclaimer}
               </p>
             </div>

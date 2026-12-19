@@ -60,11 +60,11 @@ export default function SearchPalette({ countries, onSelect, onClose }) {
 
   return (
     <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent showCloseButton={false} className="max-w-lg gap-0 overflow-hidden p-0">
+      <DialogContent showCloseButton={false} className="max-w-[calc(100%-1.5rem)] gap-0 overflow-hidden p-0 sm:max-w-lg">
         <DialogTitle className="sr-only">{copy.search.dialog}</DialogTitle>
 
         <div className="flex items-center gap-3 border-b border-border px-4">
-          <Search size={18} className="shrink-0 text-muted-foreground" />
+          <Search size={16} className="shrink-0 text-muted-foreground" />
           <Input
             ref={inputRef}
             value={query}
@@ -75,14 +75,14 @@ export default function SearchPalette({ countries, onSelect, onClose }) {
             onKeyDown={onKeyDown}
             placeholder={copy.search.placeholder}
             aria-label={copy.search.input}
-            className="h-12 border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0 dark:bg-transparent"
+            className="h-11 border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0 dark:bg-transparent"
           />
         </div>
 
-        <ul ref={listRef} className="max-h-80 overflow-y-auto py-2" role="listbox" aria-label={copy.search.results}>
+        <ul ref={listRef} className="max-h-80 overflow-y-auto py-1.5" role="listbox" aria-label={copy.search.results}>
           {results.length === 0 && <li className="px-4 py-6 text-center text-sm text-muted-foreground">{copy.search.empty(query)}</li>}
           {results.map((country, index) => (
-            <li key={country.id}>
+            <li key={country.id} role="presentation">
               <button
                 type="button"
                 role="option"
@@ -91,13 +91,13 @@ export default function SearchPalette({ countries, onSelect, onClose }) {
                 onMouseEnter={() => setHighlighted(index)}
                 onClick={() => commit(country)}
                 className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition ${
-                  index === highlighted ? 'bg-muted' : 'hover:bg-muted/50'
+                  index === highlighted ? 'bg-muted/70' : ''
                 }`}
               >
-                <span className="flex items-center gap-3">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: country.band?.color ?? '#52525b' }} />
-                  <span className="text-sm text-foreground">{countryName(country)}</span>
-                  <span className="font-mono text-[11px] text-muted-foreground/70">{country.id}</span>
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: country.band?.color ?? '#52525b' }} />
+                  <span className="truncate text-sm text-foreground">{countryName(country)}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground/80">{country.id}</span>
                 </span>
                 <span className="font-mono text-sm text-muted-foreground">{country.score === null ? '—' : Math.round(country.score)}</span>
               </button>
@@ -105,10 +105,10 @@ export default function SearchPalette({ countries, onSelect, onClose }) {
           ))}
         </ul>
 
-        <div className="flex items-center gap-4 border-t border-border px-4 py-2 text-[11px] text-muted-foreground/70">
-          <span><kbd className="rounded bg-muted px-1">↑</kbd> <kbd className="rounded bg-muted px-1">↓</kbd> {copy.search.navigate}</span>
-          <span><kbd className="rounded bg-muted px-1">↵</kbd> {copy.search.select}</span>
-          <span><kbd className="rounded bg-muted px-1">esc</kbd> {copy.search.closeShort}</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-4 py-2 text-[10px] text-muted-foreground">
+          <span><kbd className="rounded border border-border px-1 font-mono">↑</kbd> <kbd className="rounded border border-border px-1 font-mono">↓</kbd> {copy.search.navigate}</span>
+          <span><kbd className="rounded border border-border px-1 font-mono">↵</kbd> {copy.search.select}</span>
+          <span><kbd className="rounded border border-border px-1 font-mono">esc</kbd> {copy.search.closeShort}</span>
         </div>
       </DialogContent>
     </Dialog>

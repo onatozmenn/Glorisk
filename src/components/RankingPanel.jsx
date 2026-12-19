@@ -6,6 +6,8 @@ import { Button } from './ui/button.jsx';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select.jsx';
 import { useI18n } from '../i18n.jsx';
 
+const SEARCH_SHORTCUT = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
+
 export default function RankingPanel({
   countries,
   selectedId,
@@ -49,17 +51,17 @@ export default function RankingPanel({
         <button
           type="button"
           onClick={onOpenFindings}
-          className="group flex w-full items-start gap-2.5 rounded-lg border border-sky-500/20 bg-gradient-to-br from-sky-500/10 to-violet-500/10 px-3 py-2.5 text-left transition hover:border-sky-500/40"
+          className="group flex w-full items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 text-left transition hover:border-foreground/20 hover:bg-muted/30"
         >
-          <Lightbulb size={15} className="mt-0.5 shrink-0 text-amber-400" />
+          <Lightbulb size={14} className="mt-0.5 shrink-0 text-muted-foreground transition group-hover:text-foreground" />
           <span className="min-w-0">
             <span className="block text-[12px] font-medium leading-snug text-foreground">
               {copy.ranking.finding}
               {pillarCorrelation !== undefined && pillarCorrelation !== null && (
-                <span className="font-mono text-sky-300"> (r {pillarCorrelation})</span>
+                <span className="font-mono text-muted-foreground"> (r {pillarCorrelation})</span>
               )}
             </span>
-            <span className="mt-0.5 block text-[11px] text-muted-foreground group-hover:text-foreground/80">
+            <span className="mt-0.5 block text-[11px] text-muted-foreground">
               {copy.ranking.seeData}
             </span>
           </span>
@@ -68,13 +70,13 @@ export default function RankingPanel({
         <Button
           variant="outline"
           onClick={onOpenSearch}
-          className="w-full justify-between font-normal text-muted-foreground"
+          className="w-full justify-between border-border bg-transparent font-normal text-muted-foreground hover:bg-muted/40 dark:bg-transparent dark:hover:bg-muted/40"
         >
           <span className="flex items-center gap-2">
-            <Search />
+            <Search className="size-3.5" />
             {copy.ranking.search}
           </span>
-          <kbd className="rounded bg-muted px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground">Ctrl K</kbd>
+          <kbd className="rounded border border-border px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground">{SEARCH_SHORTCUT}</kbd>
         </Button>
 
         <div className="flex gap-2">
@@ -114,7 +116,7 @@ export default function RankingPanel({
               aria-selected={isSelected}
               onClick={() => onSelect(country.id)}
               className={`flex w-full items-center gap-3 border-l-2 px-4 py-2.5 text-left transition ${
-                isSelected ? 'border-l-foreground bg-muted' : 'border-l-transparent hover:bg-muted/50'
+                isSelected ? 'border-l-foreground bg-muted/50' : 'border-l-transparent hover:bg-muted/30'
               }`}
             >
               <span className="w-7 shrink-0 font-mono text-[11px] text-muted-foreground">#{country.rank}</span>
@@ -132,12 +134,12 @@ export default function RankingPanel({
               <Sparkline
                 points={country.trajectory}
                 color={country.band.color}
-                width={48}
-                height={18}
+                width={44}
+                height={16}
                 ariaLabel={copy.ranking.trend(countryName(country))}
               />
               <span
-                className="w-9 shrink-0 rounded-md px-1.5 py-1 text-center font-mono text-xs font-semibold text-neutral-950"
+                className="w-8 shrink-0 rounded px-1 py-0.5 text-center font-mono text-[11px] font-semibold text-neutral-950"
                 style={{ backgroundColor: country.band.color }}
               >
                 {Math.round(country.score)}

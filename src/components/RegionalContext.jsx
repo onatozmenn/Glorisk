@@ -1,7 +1,5 @@
 import { useMemo } from 'react';
-import { Users } from 'lucide-react';
 import { useI18n } from '../i18n.jsx';
-import { Card } from './ui/card.jsx';
 
 /**
  * Puts a score in context: how the country ranks inside its World Bank region
@@ -36,28 +34,25 @@ export default function RegionalContext({ country, countries, onSelect }) {
   if (!context) return null;
 
   return (
-    <Card className="gap-3 p-4">
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-        <Users size={15} className="text-sky-400" />
-        {copy.context.title}
-      </h3>
+    <section className="px-4 py-4">
+      <h3 className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.context.title}</h3>
 
-      <dl className="grid grid-cols-2 gap-3">
-        <div className="rounded-lg bg-muted/60 p-3">
-          <dt className="text-[11px] text-muted-foreground">{copy.context.inRegion(regionLabel(country.region))}</dt>
-          <dd className="mt-0.5 text-sm text-foreground">
+      <dl className="mt-3 grid grid-cols-2 gap-4">
+        <div>
+          <dt className="truncate text-[11px] text-muted-foreground">{copy.context.inRegion(regionLabel(country.region))}</dt>
+          <dd className="mt-0.5 text-[13px] text-foreground">
             {context.region ? (
-              <span className="text-muted-foreground">{copy.context.riskiest(context.region.position, context.region.total)}</span>
+              copy.context.riskiest(context.region.position, context.region.total)
             ) : (
               '—'
             )}
           </dd>
         </div>
-        <div className="rounded-lg bg-muted/60 p-3">
+        <div>
           <dt className="truncate text-[11px] text-muted-foreground">{country.incomeLevel ? incomeLabel(country.incomeLevel) : copy.context.incomeGroup}</dt>
-          <dd className="mt-0.5 text-sm text-foreground">
+          <dd className="mt-0.5 text-[13px] text-foreground">
             {context.income ? (
-              <span className="text-muted-foreground">{copy.context.ofTotal(context.income.position, context.income.total)}</span>
+              copy.context.ofTotal(context.income.position, context.income.total)
             ) : (
               '—'
             )}
@@ -65,23 +60,23 @@ export default function RegionalContext({ country, countries, onSelect }) {
         </div>
       </dl>
 
-      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{copy.context.closest}</p>
-      <ul className="space-y-1">
+      <p className="mt-4 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.context.closest}</p>
+      <ul className="mt-1">
         {context.neighbours.map((peer) => (
           <li key={peer.id}>
             <button
               type="button"
               onClick={() => onSelect(peer.id)}
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition hover:bg-muted/60"
+              className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left transition hover:bg-muted/40"
             >
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: peer.band.color }} />
-              <span className="min-w-0 flex-1 truncate text-sm text-foreground">{countryName(peer)}</span>
-              <span className="truncate text-[11px] text-muted-foreground/70">{regionLabel(peer.region)}</span>
-              <span className="w-8 shrink-0 text-right font-mono text-xs text-foreground/80">{Math.round(peer.score)}</span>
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: peer.band.color }} />
+              <span className="min-w-0 flex-1 truncate text-[13px] text-foreground/90">{countryName(peer)}</span>
+              <span className="truncate text-[10px] text-muted-foreground">{regionLabel(peer.region)}</span>
+              <span className="w-6 shrink-0 text-right font-mono text-[11px] text-muted-foreground">{Math.round(peer.score)}</span>
             </button>
           </li>
         ))}
       </ul>
-    </Card>
+    </section>
   );
 }
