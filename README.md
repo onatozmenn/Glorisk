@@ -80,17 +80,20 @@ of the plotted values (used as the keyboard selection path for the scatter).
 While a dialog is open, the background country panel is unmounted so hidden
 charts never resize to 0×0 and printing the report produces no chart warnings.
 
-The map draws every scored country that can be located. Kosovo is joined to
-its polygon, and the 35 countries without a polygon that have World Bank
-coordinates — Singapore, Bahrain, Hong Kong, Andorra, Monaco and the Caribbean
-and Pacific microstates among them — are drawn as clickable SVG markers. That
-takes map coverage from 171 to **207 of 210 scored countries**; `verify.mjs`
-checks coordinate validity and map coverage on every run. Hovering a country
-shows its name, score, rank and band; two compact controls at the top right
-center the selected country and reset the view to the world.
+The map draws every scored country. Kosovo is joined to its polygon; the 38
+countries without a polygon — Singapore, Bahrain, Hong Kong, Andorra, Monaco,
+the Channel Islands, Curaçao, Sint Maarten and the Caribbean and Pacific
+microstates among them — are drawn as clickable SVG markers. Coordinates come
+from World Bank country metadata, with the three territories it leaves blank
+(Channel Islands, Curaçao, Sint Maarten) completed from OpenStreetMap /
+Nominatim. That takes map coverage from 171 to **210 of 210 scored countries**;
+`verify.mjs` requires all scored countries to be locatable and checks coordinate
+validity on every run. Hovering a country shows its name, score, rank and band;
+two compact controls at the top right center the selected country and reset the
+view to the world.
 
 Provenance is a first-class view: **Method & sources** has two tabs, and
-`?view=sources` opens the **Source library** directly. Every one of the 11
+`?view=sources` opens the **Source library** directly. Every one of the 12
 datasets is documented with publisher, vintage, coverage, access route and
 outbound link. The World Bank WDI and WGI cards list all twelve indicator codes
 (direct indicator links for WDI), and the header shows live counts — score
@@ -276,8 +279,8 @@ A scheduled Action rebuilds the datasets every morning, runs `verify.mjs`,
 commits **only if something actually changed**, and redeploys. `verify.mjs` is
 the interesting half: it checks that at least 150 countries scored, that every
 score is in range, that no ISO3 code is duplicated, that at least 90% of the map
-polygons joined to a record, that coordinates are valid and at least 200 scored
-countries are locatable on the map, and that the indicator definitions in
+polygons joined to a record, that coordinates are valid and every scored
+country is locatable on the map, and that the indicator definitions in
 `meta.json` still match the model. A World Bank outage fails the job instead of
 publishing a half-empty map.
 

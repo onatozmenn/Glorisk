@@ -77,6 +77,13 @@ export const SOURCE_CATALOG = [
     description: 'ISO codes, region and income groups, and coordinates for placing countries without a polygon on the map.',
   },
   {
+    id: 'openstreetmap',
+    group: 'basemap',
+    name: 'OpenStreetMap · Nominatim',
+    url: 'https://www.openstreetmap.org/',
+    description: 'Open geodata used to complete coordinates for the three territories the World Bank metadata leaves blank.',
+  },
+  {
     id: 'esri',
     group: 'basemap',
     name: 'Esri basemaps',
